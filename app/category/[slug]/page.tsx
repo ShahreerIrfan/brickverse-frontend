@@ -6,7 +6,7 @@ import ShopCatalog from "@/components/ShopCatalog";
 import Footer from "@/components/Footer";
 import BottomNav from "@/components/BottomNav";
 import { getCategories, getServerApiBaseUrl } from "@/lib/api";
-import { getCategorySeo, buildCategoryJsonLd, isValidCategorySlug, SITE_URL } from "@/lib/seoData";
+import { getCategorySeo, buildCategoryJsonLd, isValidCategorySlug, getSubcategoriesForCategory, SITE_URL } from "@/lib/seoData";
 import type { Product } from "@/components/productData";
 
 export const dynamic = "force-dynamic";
@@ -159,11 +159,38 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
     redirect(queryStr ? `/category/${seo.slug}?${queryStr}` : `/category/${seo.slug}`);
   }
 
-  const jsonLd = buildCategoryJsonLd(seo.h1, seo.slug, totalCount, products);
+  // Resolve subcategories for crawler link graph and semantic SEO
+  const staticSubcategories = getSubcategoriesForCategory(seo.slug);
+  const currentCategoryObj = categories.find(
+    (c) =>
+      c.slug === seo.slug ||
+      c.id === seo.slug ||
+      (seo.apiSlugs && seo.apiSlugs.includes(c.slug || c.id)) ||
+      (c.label || "").toLowerCase().replace(/[^a-z0-9]+/g, "-") === seo.slug
+  );
+  const dynamicSubcategories = (currentCategoryObj?.subcategories || []).map((s: any) => ({
+    slug: s.slug || s.id,
+    label: s.label || s.name || s.id,
+  }));
+  const subcategoryMap = new Map<string, { slug: string; label: string }>();
+  for (const s of [...staticSubcategories, ...dynamicSubcategories]) {
+    if (s.slug && !subcategoryMap.has(s.slug)) {
+      subcategoryMap.set(s.slug, s);
+    }
+  }
+  const displaySubcategories = Array.from(subcategoryMap.values());
+
+  const jsonLd = buildCategoryJsonLd(
+    seo.h1,
+    seo.slug,
+    totalCount,
+    products,
+    seo.introText || seo.description
+  );
 
   return (
     <div className="flex flex-col min-h-screen bg-[#FFF6EE] pb-16 lg:pb-0">
-      {/* Category Structured Data (BreadcrumbList + ItemList) */}
+      {/* Category Structured Data (BreadcrumbList + CollectionPage + ItemList) */}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -171,6 +198,32 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
 
       <Navbar categories={categories} />
       <NavLinks />
+
+      {/* Semantic SEO Section: Crawled by Googlebot & Search Engines; visually hidden with sr-only so user UI remains clean */}
+      <section className="sr-only" aria-label={`${seo.h1} - Category Overview & Subcategories`}>
+        <h1>{seo.h1}</h1>
+        {seo.introText && (
+          <div className="seo-description">
+            {seo.introText.split("\n\n").map((para, i) => (
+              <p key={i}>{para.trim()}</p>
+            ))}
+          </div>
+        )}
+        {displaySubcategories.length > 0 && (
+          <nav aria-label={`${seo.h1} Subcategories`}>
+            <h2>Subcategories in {seo.h1}</h2>
+            <ul>
+              {displaySubcategories.map((sub) => (
+                <li key={sub.slug}>
+                  <a href={`/category/${seo.slug}/${sub.slug}`}>
+                    {sub.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
+      </section>
 
       <main className="flex-1">
         <ShopCatalog

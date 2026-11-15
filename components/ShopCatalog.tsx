@@ -438,9 +438,9 @@ function ShopCatalogContent({
       {/* 2. Top Header Title & Sorting Control Bar */}
       {isCategory ? (
         <div className="flex items-center justify-between sm:justify-end gap-2.5 sm:gap-3 pb-3 border-b border-[#EAE3F7] mb-5 sm:mb-6">
-          <h1 className="sr-only">
+          <span className="sr-only">
             {customH1 || (paramDeals && selectedCategory === "all" ? "Exclusive Deals & Bundles" : (activeCategoryLabel || "Shop All Products"))}
-          </h1>
+          </span>
 
           {/* Mobile Filter Toggle Button */}
           <button

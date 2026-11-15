@@ -168,8 +168,16 @@ export default async function SubcategoryPage({ params, searchParams }: Subcateg
         ],
       },
       {
+        "@type": "CollectionPage",
+        "@id": `${SITE_URL}/category/${parentSeo.slug}/${subSeo.subSlug}#webpage`,
+        url: `${SITE_URL}/category/${parentSeo.slug}/${subSeo.subSlug}`,
+        name: subSeo.h1,
+        description: subSeo.introText || subSeo.description,
+      },
+      {
         "@type": "ItemList",
         name: subSeo.h1,
+        description: subSeo.introText || subSeo.description,
         numberOfItems: itemElements.length,
         itemListElement: itemElements,
       },
@@ -186,6 +194,18 @@ export default async function SubcategoryPage({ params, searchParams }: Subcateg
 
       <Navbar categories={categories} />
       <NavLinks />
+
+      {/* Semantic SEO Section (Server-rendered for Googlebot & SEO Crawlers; visually hidden with sr-only) */}
+      <section className="sr-only" aria-label={`${subSeo.h1} - Subcategory Overview`}>
+        <h1>{subSeo.h1}</h1>
+        {subSeo.introText && (
+          <div className="seo-description">
+            {subSeo.introText.split("\n\n").map((para, i) => (
+              <p key={i}>{para.trim()}</p>
+            ))}
+          </div>
+        )}
+      </section>
 
       <main className="flex-1">
         <ShopCatalog
