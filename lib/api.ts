@@ -1951,12 +1951,16 @@ export async function validateCoupon(code: string, subtotal: number): Promise<{
   try {
     const res = await fetch(`${getApiBaseUrl()}/coupons/validate/`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...getAuthHeaders(),
+      },
+      credentials: "include",
       body: JSON.stringify({ code, subtotal }),
     });
     const data = await res.json().catch(() => null);
     if (!res.ok || !data?.valid) {
-      return { valid: false, error: data?.error || "Invalid coupon code." };
+      return { valid: false, error: data?.error || data?.detail || "Invalid coupon code." };
     }
     return data;
   } catch (error: any) {
