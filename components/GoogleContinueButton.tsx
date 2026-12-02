@@ -17,6 +17,14 @@ export default function GoogleContinueButton({
 }: GoogleContinueButtonProps) {
   return (
     <div className="w-full">
+      <div className="relative flex items-center justify-center my-4">
+        <div className="border-t border-[#EAE3F7] w-full" />
+        <span className="bg-white px-3 text-[11px] font-bold uppercase tracking-wider text-[#736E9B] shrink-0">
+          or
+        </span>
+        <div className="border-t border-[#EAE3F7] w-full" />
+      </div>
+
       <button
         type="button"
         onClick={onClick}
@@ -51,14 +59,6 @@ export default function GoogleContinueButton({
         )}
         <span>{loading ? "Connecting to Google..." : label}</span>
       </button>
-
-      <div className="relative flex items-center justify-center my-4">
-        <div className="border-t border-[#EAE3F7] w-full" />
-        <span className="bg-white px-3 text-[11px] font-bold uppercase tracking-wider text-[#736E9B] shrink-0">
-          or
-        </span>
-        <div className="border-t border-[#EAE3F7] w-full" />
-      </div>
     </div>
   );
 }

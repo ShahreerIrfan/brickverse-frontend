@@ -341,11 +341,6 @@ export default function AuthModal() {
         {/* SIGN IN FORM */}
         {authMode === "login" ? (
           <div>
-            <GoogleContinueButton
-              onClick={handleGoogleAuth}
-              loading={googleLoading}
-              disabled={loading}
-            />
             <form onSubmit={handleLogin} className="flex flex-col gap-3.5">
             {/* Email Input */}
             <div className="flex items-center gap-3 px-3.5 h-12 rounded-2xl bg-[#F8F6FD] border border-[#EAE3F7] focus-within:border-[#FF4D6D] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#FF4D6D]/15 transition-all">
@@ -414,15 +409,15 @@ export default function AuthModal() {
               {loading ? "Signing in..." : "Sign in"}
             </button>
           </form>
+          <GoogleContinueButton
+            onClick={handleGoogleAuth}
+            loading={googleLoading}
+            disabled={loading}
+          />
           </div>
         ) : signupStep === "details" ? (
           /* SIGN UP STEP 1: Details */
           <div>
-            <GoogleContinueButton
-              onClick={handleGoogleAuth}
-              loading={googleLoading}
-              disabled={loading}
-            />
             <form onSubmit={handleRequestOtp} className="flex flex-col gap-3">
             {/* First Name & Last Name 2 Columns */}
             <div className="grid grid-cols-2 gap-2.5">
@@ -497,6 +492,11 @@ export default function AuthModal() {
               {loading ? "Sending verification code..." : "Get Verification Code →"}
             </button>
           </form>
+          <GoogleContinueButton
+            onClick={handleGoogleAuth}
+            loading={googleLoading}
+            disabled={loading}
+          />
           </div>
         ) : (
           /* SIGN UP STEP 2: 6-Digit Email OTP Verification */
