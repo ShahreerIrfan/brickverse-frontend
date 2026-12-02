@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect } from "react";
 import { User } from "@/components/productData";
 import {
   loginUser,
+  googleLoginWithFirebaseToken,
   registerCustomer,
   logoutUser,
   getCurrentUser,
@@ -11,6 +12,7 @@ import {
   verifyOtpAndRegister,
   resendSignupOtp,
 } from "@/lib/api";
+import { signInWithGooglePopup, signOutFirebase } from "@/lib/firebase";
 
 type AuthMode = "login" | "signup";
 
@@ -27,6 +29,7 @@ interface AuthContextType {
   setAuthMode: (mode: AuthMode) => void;
   setAuthRedirectUrl: (url: string | null) => void;
   login: (email: string, password: string) => Promise<{ success: boolean; message?: string }>;
+  loginWithGoogle: () => Promise<{ success: boolean; cancelled?: boolean; message?: string }>;
   signup: (data: {
     email: string;
     password: string;
@@ -119,6 +122,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { success: false, message: res.message || res.error || "Login failed" };
   };
 
+  const loginWithGoogle = async () => {
+    const firebaseRes = await signInWithGooglePopup();
+    if (firebaseRes.cancelled) {
+      return { success: false, cancelled: true };
+    }
+    if (!firebaseRes.idToken) {
+      return {
+        success: false,
+        message: firebaseRes.error || "Could not sign in with Google.",
+      };
+    }
+
+    const res = await googleLoginWithFirebaseToken(firebaseRes.idToken);
+    if (res.success && res.user) {
+      const userObj = { ...res.user, token: res.token || res.user.token };
+      setUser(userObj);
+      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userObj));
+      closeAuthModal();
+      return { success: true, message: res.message };
+    }
+    return {
+      success: false,
+      message: res.error || res.message || "Google login failed.",
+    };
+  };
+
   const sendOtp = async (email: string) => {
     const res = await sendSignupOtp(email);
     return res;
@@ -167,7 +196,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async () => {
     try {
-      await logoutUser();
+      await Promise.allSettled([logoutUser(), signOutFirebase()]);
     } catch (e) {
       console.warn("Logout API call failed", e);
     }
@@ -198,6 +227,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setAuthMode,
         setAuthRedirectUrl,
         login,
+        loginWithGoogle,
         signup,
         sendOtp,
         verifyAndSignup,

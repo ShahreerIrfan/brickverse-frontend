@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import GoogleContinueButton from "@/components/GoogleContinueButton";
 import {
   IconClose,
   IconMail,
@@ -21,7 +22,7 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const redirectParam = searchParams.get("redirect") || "/dashboard";
 
-  const { user, isAuthenticated, isLoading, login, sendOtp, verifyAndSignup, resendOtp } = useAuth();
+  const { user, isAuthenticated, isLoading, login, loginWithGoogle, sendOtp, verifyAndSignup, resendOtp } = useAuth();
 
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [signupStep, setSignupStep] = useState<"details" | "otp">("details");
@@ -41,6 +42,7 @@ function LoginForm() {
   // UI state
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
   const [resendTimer, setResendTimer] = useState(0);
@@ -82,6 +84,21 @@ function LoginForm() {
       router.push(redirectParam);
     } else {
       setErrorMsg(res.message || "Invalid credentials. Please try again.");
+    }
+  };
+
+  const handleGoogleAuth = async () => {
+    setGoogleLoading(true);
+    setErrorMsg("");
+    setSuccessMsg("");
+
+    const res = await loginWithGoogle();
+    setGoogleLoading(false);
+
+    if (res.success) {
+      router.push(redirectParam);
+    } else if (!res.cancelled) {
+      setErrorMsg(res.message || "Could not sign in with Google.");
     }
   };
 
@@ -295,7 +312,13 @@ function LoginForm() {
 
           {/* SIGN IN FORM */}
           {mode === "login" ? (
-            <form onSubmit={handleLoginSubmit} className="flex flex-col gap-3.5">
+            <div>
+              <GoogleContinueButton
+                onClick={handleGoogleAuth}
+                loading={googleLoading}
+                disabled={submitting}
+              />
+              <form onSubmit={handleLoginSubmit} className="flex flex-col gap-3.5">
               {/* Email Input */}
               <div className="flex items-center gap-3 px-3.5 h-12 rounded-2xl bg-[#F8F6FD] border border-[#EAE3F7] focus-within:border-[#FF4D6D] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#FF4D6D]/15 transition-all">
                 <IconMail className="w-4 h-4 text-[#736E9B] shrink-0" />
@@ -357,15 +380,22 @@ function LoginForm() {
               {/* Submit Button */}
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || googleLoading}
                 className="mt-1.5 w-full h-12 bg-[#FF4D6D] hover:bg-[#ff3358] active:scale-[0.99] disabled:opacity-75 transition-all text-white font-bold text-[15px] rounded-2xl shadow-md shadow-[#FF4D6D]/20 flex items-center justify-center cursor-pointer"
               >
                 {submitting ? "Signing in..." : "Sign in"}
               </button>
             </form>
+            </div>
           ) : signupStep === "details" ? (
             /* SIGN UP STEP 1: Details */
-            <form onSubmit={handleRequestOtp} className="flex flex-col gap-3">
+            <div>
+              <GoogleContinueButton
+                onClick={handleGoogleAuth}
+                loading={googleLoading}
+                disabled={submitting}
+              />
+              <form onSubmit={handleRequestOtp} className="flex flex-col gap-3">
               {/* First Name & Last Name 2 Columns */}
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="flex items-center gap-2 px-3 h-12 rounded-2xl bg-[#F8F6FD] border border-[#EAE3F7] focus-within:border-[#FF4D6D] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#FF4D6D]/15 transition-all">
@@ -433,12 +463,13 @@ function LoginForm() {
               {/* Continue to OTP verification Button */}
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || googleLoading}
                 className="mt-1.5 w-full h-12 bg-[#FF4D6D] hover:bg-[#ff3358] active:scale-[0.99] disabled:opacity-75 transition-all text-white font-bold text-[15px] rounded-2xl shadow-md shadow-[#FF4D6D]/20 flex items-center justify-center cursor-pointer"
               >
                 {submitting ? "Sending verification code..." : "Get Verification Code →"}
               </button>
             </form>
+            </div>
           ) : (
             /* SIGN UP STEP 2: 6-Digit Email OTP Verification */
             <form onSubmit={handleVerifyOtp} className="flex flex-col gap-4">

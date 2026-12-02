@@ -423,6 +423,28 @@ export async function loginUser(email: string, password: string) {
   }
 }
 
+export async function googleLoginWithFirebaseToken(idToken: string) {
+  try {
+    const res = await fetch(`${getApiBaseUrl()}/auth/google/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ id_token: idToken }),
+    });
+    const result = await res.json();
+    return {
+      success: res.ok,
+      created: Boolean(result.created),
+      user: result.user,
+      token: result.token || (result.user ? result.user.token : undefined),
+      message: result.message,
+      error: result.error || (!res.ok ? "Google sign-in failed." : undefined),
+    };
+  } catch (error) {
+    return { success: false, error: "Google sign-in failed. Server unreachable." };
+  }
+}
+
 export async function logoutUser() {
   try {
     const res = await fetch(`${getApiBaseUrl()}/auth/logout/`, {
