@@ -22,7 +22,19 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const redirectParam = searchParams.get("redirect") || "/dashboard";
 
-  const { user, isAuthenticated, isLoading, login, loginWithGoogle, sendOtp, verifyAndSignup, resendOtp } = useAuth();
+  const {
+    user,
+    isAuthenticated,
+    isLoading,
+    isGoogleRedirecting,
+    googleAuthError,
+    clearGoogleAuthError,
+    login,
+    loginWithGoogle,
+    sendOtp,
+    verifyAndSignup,
+    resendOtp,
+  } = useAuth();
 
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [signupStep, setSignupStep] = useState<"details" | "otp">("details");
@@ -67,6 +79,13 @@ function LoginForm() {
     }
   }, [isLoading, isAuthenticated, user, router, redirectParam]);
 
+  useEffect(() => {
+    if (googleAuthError) {
+      setErrorMsg(googleAuthError);
+      clearGoogleAuthError();
+    }
+  }, [googleAuthError, clearGoogleAuthError]);
+
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!loginEmail || !loginPassword) {
@@ -92,12 +111,9 @@ function LoginForm() {
     setErrorMsg("");
     setSuccessMsg("");
 
-    const res = await loginWithGoogle();
-    setGoogleLoading(false);
-
-    if (res.success) {
-      router.push(redirectParam);
-    } else if (!res.cancelled) {
+    const res = await loginWithGoogle(redirectParam);
+    if (!res.success) {
+      setGoogleLoading(false);
       setErrorMsg(res.message || "Could not sign in with Google.");
     }
   };
@@ -383,7 +399,7 @@ function LoginForm() {
             </form>
             <GoogleContinueButton
               onClick={handleGoogleAuth}
-              loading={googleLoading}
+              loading={googleLoading || isGoogleRedirecting}
               disabled={submitting}
             />
             </div>
@@ -466,7 +482,7 @@ function LoginForm() {
             </form>
             <GoogleContinueButton
               onClick={handleGoogleAuth}
-              loading={googleLoading}
+              loading={googleLoading || isGoogleRedirecting}
               disabled={submitting}
             />
             </div>

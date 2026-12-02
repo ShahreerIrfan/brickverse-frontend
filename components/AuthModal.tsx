@@ -25,6 +25,9 @@ export default function AuthModal() {
     setAuthMode,
     login,
     loginWithGoogle,
+    isGoogleRedirecting,
+    googleAuthError,
+    clearGoogleAuthError,
     sendOtp,
     verifyAndSignup,
     resendOtp,
@@ -93,6 +96,13 @@ export default function AuthModal() {
     setSignupStep("details");
   }, [authMode, isAuthModalOpen]);
 
+  useEffect(() => {
+    if (googleAuthError) {
+      setErrorMsg(googleAuthError);
+      clearGoogleAuthError();
+    }
+  }, [googleAuthError, clearGoogleAuthError]);
+
   if (!isAuthModalOpen) return null;
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -120,12 +130,14 @@ export default function AuthModal() {
     setErrorMsg("");
     setSuccessMsg("");
 
-    const res = await loginWithGoogle();
-    setGoogleLoading(false);
+    const isCheckoutPage =
+      typeof window !== "undefined" &&
+      (window.location.pathname === "/checkout" || window.location.pathname.startsWith("/checkout"));
+    const target = authRedirectUrl || (isCheckoutPage ? "/checkout" : "/dashboard");
 
-    if (res.success) {
-      performPostAuthRedirect();
-    } else if (!res.cancelled) {
+    const res = await loginWithGoogle(target);
+    if (!res.success) {
+      setGoogleLoading(false);
       setErrorMsg(res.message || "Could not sign in with Google.");
     }
   };
@@ -411,7 +423,7 @@ export default function AuthModal() {
           </form>
           <GoogleContinueButton
             onClick={handleGoogleAuth}
-            loading={googleLoading}
+            loading={googleLoading || isGoogleRedirecting}
             disabled={loading}
           />
           </div>
@@ -494,7 +506,7 @@ export default function AuthModal() {
           </form>
           <GoogleContinueButton
             onClick={handleGoogleAuth}
-            loading={googleLoading}
+            loading={googleLoading || isGoogleRedirecting}
             disabled={loading}
           />
           </div>

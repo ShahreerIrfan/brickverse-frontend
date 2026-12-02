@@ -1,8 +1,9 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import {
   getAuth,
+  getRedirectResult,
   GoogleAuthProvider,
-  signInWithPopup,
+  signInWithRedirect,
   signOut,
   type Auth,
 } from "firebase/auth";
@@ -55,40 +56,46 @@ function getFirebaseAuth(): Auth {
   return getAuth(getFirebaseApp());
 }
 
-export async function signInWithGooglePopup(): Promise<{
-  idToken?: string;
-  cancelled?: boolean;
+function mapFirebaseError(err: any): string {
+  const code = err?.code || "";
+  if (code === "auth/unauthorized-domain") {
+    return "This domain is not authorized for Google Sign-In in Firebase Console.";
+  }
+  if (code === "auth/network-request-failed") {
+    return "Network error while connecting to Google. Please try again.";
+  }
+  return err?.message || "Could not complete Google Sign-In. Please try again.";
+}
+
+export async function startGoogleRedirectSignIn(): Promise<{
+  redirecting?: boolean;
   error?: string;
 }> {
   try {
     const auth = getFirebaseAuth();
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
+    await signInWithRedirect(auth, provider);
+    return { redirecting: true };
+  } catch (err: any) {
+    return { error: mapFirebaseError(err) };
+  }
+}
 
-    const result = await signInWithPopup(auth, provider);
+export async function consumeGoogleRedirectResult(): Promise<{
+  idToken?: string;
+  error?: string;
+}> {
+  try {
+    const auth = getFirebaseAuth();
+    const result = await getRedirectResult(auth);
+    if (!result || !result.user) {
+      return {};
+    }
     const idToken = await result.user.getIdToken();
     return { idToken };
   } catch (err: any) {
-    const code = err?.code || "";
-    if (
-      code === "auth/popup-closed-by-user" ||
-      code === "auth/cancelled-popup-request"
-    ) {
-      return { cancelled: true };
-    }
-    if (code === "auth/popup-blocked") {
-      return {
-        error: "Popup was blocked by your browser. Please allow popups for this site and try again.",
-      };
-    }
-    if (code === "auth/unauthorized-domain") {
-      return {
-        error: "This domain is not authorized for Google Sign-In in Firebase Console.",
-      };
-    }
-    return {
-      error: err?.message || "Could not complete Google Sign-In. Please try again.",
-    };
+    return { error: mapFirebaseError(err) };
   }
 }
 

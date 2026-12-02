@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { User } from "@/components/productData";
 import {
   loginUser,
@@ -12,7 +13,11 @@ import {
   verifyOtpAndRegister,
   resendSignupOtp,
 } from "@/lib/api";
-import { signInWithGooglePopup, signOutFirebase } from "@/lib/firebase";
+import {
+  startGoogleRedirectSignIn,
+  consumeGoogleRedirectResult,
+  signOutFirebase,
+} from "@/lib/firebase";
 
 type AuthMode = "login" | "signup";
 
@@ -20,6 +25,9 @@ interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  isGoogleRedirecting: boolean;
+  googleAuthError: string;
+  clearGoogleAuthError: () => void;
   isAuthModalOpen: boolean;
   authMode: AuthMode;
   authRedirectUrl: string | null;
@@ -29,7 +37,9 @@ interface AuthContextType {
   setAuthMode: (mode: AuthMode) => void;
   setAuthRedirectUrl: (url: string | null) => void;
   login: (email: string, password: string) => Promise<{ success: boolean; message?: string }>;
-  loginWithGoogle: () => Promise<{ success: boolean; cancelled?: boolean; message?: string }>;
+  loginWithGoogle: (
+    redirectTarget?: string
+  ) => Promise<{ success: boolean; redirecting?: boolean; message?: string }>;
   signup: (data: {
     email: string;
     password: string;
@@ -53,29 +63,97 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const USER_STORAGE_KEY = "brickverse_auth_user";
+const GOOGLE_REDIRECT_PENDING_KEY = "ks_google_redirect_pending";
+const GOOGLE_REDIRECT_TARGET_KEY = "ks_google_redirect_target";
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isGoogleRedirecting, setIsGoogleRedirecting] = useState(false);
+  const [googleAuthError, setGoogleAuthError] = useState("");
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<AuthMode>("login");
   const [authRedirectUrl, setAuthRedirectUrl] = useState<string | null>(null);
 
-  // Load user from localStorage or API on initial render
+  // Load user from localStorage, complete Google redirect if returning, and verify session
   useEffect(() => {
-    let stored: string | null = null;
-    try {
-      stored = localStorage.getItem(USER_STORAGE_KEY);
-      if (stored) {
-        setUser(JSON.parse(stored));
-      }
-    } catch (e) {
-      console.warn("Failed to read user from storage", e);
-    }
+    let active = true;
 
-    // Verify session with backend
-    getCurrentUser()
-      .then((res) => {
+    async function initAuth() {
+      let stored: string | null = null;
+      try {
+        stored = localStorage.getItem(USER_STORAGE_KEY);
+        if (stored && active) {
+          setUser(JSON.parse(stored));
+        }
+      } catch (e) {
+        console.warn("Failed to read user from storage", e);
+      }
+
+      const wasGooglePending =
+        typeof window !== "undefined" &&
+        sessionStorage.getItem(GOOGLE_REDIRECT_PENDING_KEY) === "1";
+
+      if (wasGooglePending) {
+        if (active) setIsGoogleRedirecting(true);
+        const savedTarget = sessionStorage.getItem(GOOGLE_REDIRECT_TARGET_KEY);
+        sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
+        sessionStorage.removeItem(GOOGLE_REDIRECT_TARGET_KEY);
+
+        try {
+          const redirectRes = await consumeGoogleRedirectResult();
+          if (redirectRes.idToken) {
+            const backendRes = await googleLoginWithFirebaseToken(redirectRes.idToken);
+            if (!active) return;
+
+            if (backendRes.success && backendRes.user) {
+              const userObj = {
+                ...backendRes.user,
+                token: backendRes.token || backendRes.user.token,
+              };
+              setUser(userObj);
+              localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userObj));
+              setIsAuthModalOpen(false);
+              setIsGoogleRedirecting(false);
+              setIsLoading(false);
+
+              if (savedTarget && typeof window !== "undefined") {
+                const currentFull = window.location.pathname + window.location.search;
+                if (currentFull !== savedTarget) {
+                  router.replace(savedTarget);
+                }
+              }
+              return;
+            } else {
+              setGoogleAuthError(
+                backendRes.error || backendRes.message || "Google sign-in failed."
+              );
+              if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+                setIsAuthModalOpen(true);
+              }
+            }
+          } else if (redirectRes.error) {
+            if (!active) return;
+            setGoogleAuthError(redirectRes.error);
+            if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+              setIsAuthModalOpen(true);
+            }
+          }
+        } catch (err) {
+          console.warn("Google redirect auth error", err);
+          if (active) {
+            setGoogleAuthError("Could not complete Google Sign-In. Please try again.");
+          }
+        } finally {
+          if (active) setIsGoogleRedirecting(false);
+        }
+      }
+
+      // Verify session with backend
+      try {
+        const res = await getCurrentUser();
+        if (!active) return;
         if (res && res.authenticated && res.user) {
           const userObj = { ...res.user, token: res.token || res.user.token };
           setUser(userObj);
@@ -83,14 +161,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } else if (!stored) {
           setUser(null);
         }
-      })
-      .catch(() => {
+      } catch {
         // Keep stored user if offline
-      })
-      .finally(() => {
-        setIsLoading(false);
-      });
-  }, []);
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    }
+
+    initAuth();
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  const clearGoogleAuthError = () => setGoogleAuthError("");
 
   const openLoginModal = (redirectUrl?: string | any) => {
     setAuthMode("login");
@@ -104,11 +188,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsAuthModalOpen(true);
   };
 
-
   const closeAuthModal = () => {
     setIsAuthModalOpen(false);
   };
-
 
   const login = async (email: string, password: string) => {
     const res = await loginUser(email, password);
@@ -122,29 +204,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { success: false, message: res.message || res.error || "Login failed" };
   };
 
-  const loginWithGoogle = async () => {
-    const firebaseRes = await signInWithGooglePopup();
-    if (firebaseRes.cancelled) {
-      return { success: false, cancelled: true };
-    }
-    if (!firebaseRes.idToken) {
-      return {
-        success: false,
-        message: firebaseRes.error || "Could not sign in with Google.",
-      };
+  const loginWithGoogle = async (redirectTarget?: string) => {
+    setGoogleAuthError("");
+    if (typeof window !== "undefined") {
+      sessionStorage.setItem(GOOGLE_REDIRECT_PENDING_KEY, "1");
+      if (redirectTarget) {
+        sessionStorage.setItem(GOOGLE_REDIRECT_TARGET_KEY, redirectTarget);
+      } else {
+        sessionStorage.removeItem(GOOGLE_REDIRECT_TARGET_KEY);
+      }
     }
 
-    const res = await googleLoginWithFirebaseToken(firebaseRes.idToken);
-    if (res.success && res.user) {
-      const userObj = { ...res.user, token: res.token || res.user.token };
-      setUser(userObj);
-      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userObj));
-      closeAuthModal();
-      return { success: true, message: res.message };
+    const res = await startGoogleRedirectSignIn();
+    if (res.redirecting) {
+      return { success: true, redirecting: true };
+    }
+
+    if (typeof window !== "undefined") {
+      sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
+      sessionStorage.removeItem(GOOGLE_REDIRECT_TARGET_KEY);
     }
     return {
       success: false,
-      message: res.error || res.message || "Google login failed.",
+      message: res.error || "Could not start Google Sign-In.",
     };
   };
 
@@ -218,6 +300,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         isAuthenticated: !!user,
         isLoading,
+        isGoogleRedirecting,
+        googleAuthError,
+        clearGoogleAuthError,
         isAuthModalOpen,
         authMode,
         authRedirectUrl,
@@ -234,7 +319,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         resendOtp,
         logout,
       }}
-
     >
       {children}
     </AuthContext.Provider>
@@ -248,4 +332,3 @@ export function useAuth() {
   }
   return context;
 }
-
