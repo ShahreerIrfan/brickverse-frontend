@@ -102,6 +102,7 @@ import ProductBundleBuilder, { type BundleLine, parsePrice } from "./admin/Produ
 import CouponsManager from "./admin/CouponsManager";
 import CustomOrderPage from "./admin/CustomOrderPage";
 import ExpensesManager from "./admin/ExpensesManager";
+import EventsManager from "./admin/EventsManager";
 import { printOrderInvoice } from "@/lib/invoice";
 
 interface AdminDashboardProps {
@@ -133,6 +134,7 @@ type ActiveNav =
   | "blog-form"
   | "blog-taxonomy"
   | "expenses-all"
+  | "events"
   | "settings-password"
   | "logs";
 
@@ -229,6 +231,7 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
     "blog-form": "/admin/blog/new",
     "blog-taxonomy": "/admin/blog/taxonomy",
     "expenses-all": "/admin/expenses",
+    events: "/admin/events",
     "settings-password": "/admin/settings/password",
     "logs": "/admin/logs",
   };
@@ -326,6 +329,8 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
       } else if (path.includes("/stores")) {
         setActiveNav("stores-all");
         setStoresMenuOpen(true);
+      } else if (path === "/admin/events" || path === "/admin/events/") {
+        setActiveNav("events");
       } else if (path.includes("/expenses")) {
         setActiveNav("expenses-all");
       } else if (path.includes("/logs")) {
@@ -2589,6 +2594,17 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
                 <IconStore className="w-4 h-4 text-[#A79FD1]" />
                 {!sidebarCollapsed && <span>View storefront</span>}
               </Link>
+              <button
+                type="button"
+                onClick={() => navigateTo("events")}
+                title="Event"
+                aria-label="Event"
+                aria-current={activeNav === "events" ? "page" : undefined}
+                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${activeNav === "events" ? "bg-[#2A2159] text-white" : "text-[#C7C0E8] hover:text-white hover:bg-[#2A2159]/60"}`}
+              >
+                <IconTicket className="w-4 h-4 shrink-0 text-[#A79FD1]" />
+                {!sidebarCollapsed && <span>Event</span>}
+              </button>
             </div>
           </div>
         </div>
@@ -7156,6 +7172,7 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
           {/* VIEW: EXPENSES & OPERATING COSTS */}
           {/* ============================================================= */}
           {activeNav.startsWith("expenses") && <ExpensesManager />}
+          {activeNav === "events" && <EventsManager />}
         </main>
       </div>
 
