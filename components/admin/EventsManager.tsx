@@ -1,5 +1,4 @@
 import { useEffect, useState, type FormEvent } from "react";
-import Link from "next/link";
 import { getApiBaseUrl, getAuthHeaders } from "@/lib/api";
 
 type EventDraft = {
@@ -24,7 +23,7 @@ const cardClass = "rounded-2xl border border-[#E7DFF5] bg-white p-5";
 const buttonClass = "rounded-xl bg-[#241D54] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60";
 export const eventDateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
 
-export default function EventsManager() {
+export default function EventsManager({ onManage }: { onManage: (event: StoreEvent) => void }) {
   const [events, setEvents] = useState<StoreEvent[] | null>(null);
   const [loadError, setLoadError] = useState("");
   const [draft, setDraft] = useState<EventDraft>(emptyDraft);
@@ -170,10 +169,10 @@ export default function EventsManager() {
                   {event.venue && <p className="mt-1 text-sm text-[#504779]">{event.venue}</p>}
                   {event.notes && <p className="mt-2 whitespace-pre-wrap text-sm text-[#504779]">{event.notes}</p>}
                 </div>
-                <Link href={`/admin/events/${event.id}`} className={`${buttonClass} shrink-0 hover:bg-[#382B6A]`}
-                  aria-label={`Manage ${event.name}`}>
+                <button type="button" className={`${buttonClass} shrink-0 hover:bg-[#382B6A]`}
+                  aria-label={`Manage ${event.name}`} onClick={() => onManage(event)}>
                   Manage
-                </Link>
+                </button>
               </div>
             </li>
           ))}

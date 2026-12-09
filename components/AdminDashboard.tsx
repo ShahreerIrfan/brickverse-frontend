@@ -103,7 +103,7 @@ import ProductBundleBuilder, { type BundleLine, parsePrice } from "./admin/Produ
 import CouponsManager from "./admin/CouponsManager";
 import CustomOrderPage from "./admin/CustomOrderPage";
 import ExpensesManager from "./admin/ExpensesManager";
-import EventsManager from "./admin/EventsManager";
+import EventsManager, { type StoreEvent } from "./admin/EventsManager";
 import EventDetail from "./admin/EventDetail";
 import { printOrderInvoice } from "@/lib/invoice";
 
@@ -143,6 +143,7 @@ type ActiveNav =
 export default function AdminDashboard({ user, initialNav, initialOrderId, initialStoreId, initialBlogPostId }: AdminDashboardProps) {
   const { logout } = useAuth();
   const eventDetailId = usePathname().match(/^\/admin\/events\/([^/]+)\/?$/)?.[1];
+  const [selectedEvent, setSelectedEvent] = useState<StoreEvent | null>(null);
 
   // Dynamic user display name & avatar resolution (First Name, Last Name, Avatar initial)
   const userFullName =
@@ -7176,8 +7177,16 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
           {/* ============================================================= */}
           {activeNav.startsWith("expenses") && <ExpensesManager />}
           {activeNav === "events" && (eventDetailId
-            ? <EventDetail key={eventDetailId} eventId={eventDetailId} />
-            : <EventsManager />)}
+            ? <EventDetail
+                key={eventDetailId}
+                eventId={eventDetailId}
+                initialEvent={String(selectedEvent?.id) === eventDetailId ? selectedEvent : null}
+                onBack={() => navigateTo("events")}
+              />
+            : <EventsManager onManage={(event) => {
+                setSelectedEvent(event);
+                navigateTo("events", `/admin/events/${event.id}`);
+              }} />)}
         </main>
       </div>
 

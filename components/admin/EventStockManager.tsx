@@ -9,7 +9,7 @@ type EventProduct = {
   quantity: number;
 };
 
-const inputClass = "w-full rounded-xl border border-[#E7DFF5] bg-white px-3 py-2 text-sm";
+const inputClass = "w-full rounded-xl border border-[#EAE3F7] bg-[#FAF8FF] px-3 py-2.5 text-sm font-medium outline-none focus:border-[#7B5CFF] disabled:opacity-60";
 
 async function loadProducts(endpoint: string, signal?: AbortSignal): Promise<EventProduct[]> {
   const response = await fetch(endpoint, {
@@ -22,7 +22,7 @@ async function loadProducts(endpoint: string, signal?: AbortSignal): Promise<Eve
   return response.json();
 }
 
-export default function EventStockManager({ eventId }: { eventId: number }) {
+export default function EventStockManager({ eventId }: { eventId: string }) {
   const endpoint = `${getApiBaseUrl()}/events/${eventId}/products/`;
   const [products, setProducts] = useState<EventProduct[] | null>(null);
   const [search, setSearch] = useState("");
@@ -91,68 +91,69 @@ export default function EventStockManager({ eventId }: { eventId: number }) {
     <section aria-label="Event stock" className="space-y-4 text-[#171136]">
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {notice && <p role="status" className="text-sm text-green-800">{notice}</p>}
-      {!products && !error && <p role="status" className="text-sm">Loading warehouse stock…</p>}
-      {products && (
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-          <div className="min-w-0 rounded-2xl border border-[#E7DFF5] bg-white shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7DFF5] p-5">
-              <h2 className="text-lg font-bold">Assigned products</h2>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <div className="min-w-0 rounded-3xl border border-[#EAE3F7] bg-white shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F0EBF8] px-6 py-4">
+            <h2 className="font-[family-name:var(--font-display)] text-base font-extrabold">Assigned products</h2>
+            {assigned && (
               <span className="rounded-full bg-[#F3EEFC] px-3 py-1 text-xs font-semibold text-[#504779]">
                 {totalUnits.toLocaleString()} {totalUnits === 1 ? "unit" : "units"}
               </span>
-            </div>
-            {assigned?.length ? (
-              <ul className="divide-y divide-[#E7DFF5] px-5 text-sm">
-                {assigned.map((product) => (
-                  <li key={product.id} className="flex items-center justify-between gap-4 py-3">
-                    <div className="min-w-0 break-words">
-                      <p className="font-semibold">{product.name}</p>
-                      {product.sku && <p className="mt-0.5 text-xs text-[#736E9B]">{product.sku}</p>}
-                    </div>
-                    <span className="shrink-0 font-semibold tabular-nums">{product.quantity.toLocaleString()}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="p-5 text-sm text-[#736E9B]">No products assigned yet.</p>}
+            )}
           </div>
-          <form onSubmit={transfer} className="min-w-0 space-y-4 rounded-2xl border border-[#E7DFF5] bg-white p-5 shadow-sm">
-            <h2 className="text-lg font-bold">Add warehouse stock</h2>
-            <fieldset disabled={saving} className="grid gap-4">
-              <label className="space-y-1 text-sm font-medium">
-                <span>Search by name or SKU</span>
-                <input type="search" className={inputClass} value={search} onChange={(event) => {
-                  setSearch(event.target.value);
-                  setProductId("");
-                  setQuantity("");
-                }} />
-              </label>
-              <label className="min-w-0 space-y-1 text-sm font-medium">
-                <span>Warehouse product</span>
-                <select className={inputClass} required value={productId} onChange={(event) => {
-                  setProductId(event.target.value);
-                  setQuantity("");
-                }}>
-                  <option value="">{matches?.length ? "Select product" : "No in-stock products found"}</option>
-                  {matches?.map((product) => (
-                    <option key={product.id} value={product.id}>
-                      {product.name}{product.sku && ` (${product.sku})`} · {product.available} available
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="space-y-1 text-sm font-medium">
-                <span>Quantity to add</span>
-                <input className={inputClass} type="number" required min={1} step={1} max={selected?.available}
-                  disabled={!selected} value={quantity} onChange={(event) => setQuantity(event.target.value)} />
-              </label>
-              <button type="submit" disabled={!selected?.available}
-                className="rounded-xl bg-[#241D54] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#382B6A] disabled:opacity-60">
-                {saving ? "Adding…" : "Add to event"}
-              </button>
-            </fieldset>
-          </form>
+          {assigned?.length ? (
+            <ul className="divide-y divide-[#E7DFF5] px-5 text-sm">
+              {assigned.map((product) => (
+                <li key={product.id} className="flex items-center justify-between gap-4 py-3">
+                  <div className="min-w-0 break-words">
+                    <p className="font-semibold">{product.name}</p>
+                    {product.sku && <p className="mt-0.5 text-xs text-[#736E9B]">{product.sku}</p>}
+                  </div>
+                  <span className="shrink-0 font-semibold tabular-nums">{product.quantity.toLocaleString()}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <p role="status" className="px-6 py-5 text-xs text-[#736E9B]">
+            {products ? "No products assigned yet." : error ? "Stock unavailable." : "Loading warehouse stock…"}
+          </p>}
         </div>
-      )}
+        <form onSubmit={transfer} className="min-w-0 space-y-4 rounded-3xl border border-[#EAE3F7] bg-white p-6 shadow-xs">
+          <h2 className="border-b border-[#F0EBF8] pb-3 font-[family-name:var(--font-display)] text-base font-extrabold">Add warehouse stock</h2>
+          <fieldset disabled={saving || !products} className="grid gap-4">
+            <label className="grid gap-1.5 text-xs font-bold">
+              <span>Search by name or SKU</span>
+              <input type="search" className={inputClass} value={search} onChange={(event) => {
+                setSearch(event.target.value);
+                setProductId("");
+                setQuantity("");
+              }} />
+            </label>
+            <label className="grid min-w-0 gap-1.5 text-xs font-bold">
+              <span>Warehouse product</span>
+              <select className={inputClass} required value={productId} onChange={(event) => {
+                setProductId(event.target.value);
+                setQuantity("");
+              }}>
+                <option value="">{!products || matches?.length ? "Select product" : "No in-stock products found"}</option>
+                {matches?.map((product) => (
+                  <option key={product.id} value={product.id}>
+                    {product.name}{product.sku && ` (${product.sku})`} · {product.available} available
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="grid gap-1.5 text-xs font-bold">
+              <span>Quantity to add</span>
+              <input className={inputClass} type="number" required min={1} step={1} max={selected?.available}
+                disabled={!selected} value={quantity} onChange={(event) => setQuantity(event.target.value)} />
+            </label>
+            <button type="submit" disabled={!selected?.available}
+              className="cursor-pointer rounded-xl bg-[#FF4D6D] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#ff3358] disabled:cursor-not-allowed disabled:opacity-60">
+              {saving ? "Adding…" : "Add to event"}
+            </button>
+          </fieldset>
+        </form>
+      </div>
     </section>
   );
 }
