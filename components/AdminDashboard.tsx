@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { User, Category, Product } from "./productData";
 import { CategoryGlyph } from "./CategoryRail";
 import { useAuth } from "@/context/AuthContext";
@@ -103,6 +104,7 @@ import CouponsManager from "./admin/CouponsManager";
 import CustomOrderPage from "./admin/CustomOrderPage";
 import ExpensesManager from "./admin/ExpensesManager";
 import EventsManager from "./admin/EventsManager";
+import EventDetail from "./admin/EventDetail";
 import { printOrderInvoice } from "@/lib/invoice";
 
 interface AdminDashboardProps {
@@ -140,6 +142,7 @@ type ActiveNav =
 
 export default function AdminDashboard({ user, initialNav, initialOrderId, initialStoreId, initialBlogPostId }: AdminDashboardProps) {
   const { logout } = useAuth();
+  const eventDetailId = usePathname().match(/^\/admin\/events\/([^/]+)\/?$/)?.[1];
 
   // Dynamic user display name & avatar resolution (First Name, Last Name, Avatar initial)
   const userFullName =
@@ -329,7 +332,7 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
       } else if (path.includes("/stores")) {
         setActiveNav("stores-all");
         setStoresMenuOpen(true);
-      } else if (path === "/admin/events" || path === "/admin/events/") {
+      } else if (/^\/admin\/events(?:\/|$)/.test(path)) {
         setActiveNav("events");
       } else if (path.includes("/expenses")) {
         setActiveNav("expenses-all");
@@ -7172,7 +7175,9 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
           {/* VIEW: EXPENSES & OPERATING COSTS */}
           {/* ============================================================= */}
           {activeNav.startsWith("expenses") && <ExpensesManager />}
-          {activeNav === "events" && <EventsManager />}
+          {activeNav === "events" && (eventDetailId
+            ? <EventDetail key={eventDetailId} eventId={eventDetailId} />
+            : <EventsManager />)}
         </main>
       </div>
 

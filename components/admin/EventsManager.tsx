@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { getApiBaseUrl, getAuthHeaders } from "@/lib/api";
-import EventStockManager from "./EventStockManager";
 
 type EventDraft = {
   name: string;
@@ -9,7 +9,7 @@ type EventDraft = {
   venue: string;
   notes: string;
 };
-type StoreEvent = EventDraft & { id: number };
+export type StoreEvent = EventDraft & { id: number };
 
 const emptyDraft: EventDraft = {
   name: "",
@@ -22,7 +22,7 @@ const emptyDraft: EventDraft = {
 const inputClass = "w-full rounded-xl border border-[#E7DFF5] px-3 py-2 text-sm text-[#171136]";
 const cardClass = "rounded-2xl border border-[#E7DFF5] bg-white p-5";
 const buttonClass = "rounded-xl bg-[#241D54] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60";
-const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
+export const eventDateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
 
 export default function EventsManager() {
   const [events, setEvents] = useState<StoreEvent[] | null>(null);
@@ -32,7 +32,6 @@ export default function EventsManager() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [notice, setNotice] = useState("");
-  const [managedEventId, setManagedEventId] = useState<number | null>(null);
   const endpoint = `${getApiBaseUrl()}/events/`;
 
   useEffect(() => {
@@ -166,17 +165,16 @@ export default function EventsManager() {
                 <div className="min-w-0">
                   <h2 className="font-bold text-[#171136]">{event.name}</h2>
                   <p className="mt-1 text-sm text-[#736E9B]">
-                    {dateFormat.formatRange(new Date(event.start_date), new Date(event.end_date))}
+                    {eventDateFormat.formatRange(new Date(event.start_date), new Date(event.end_date))}
                   </p>
                   {event.venue && <p className="mt-1 text-sm text-[#504779]">{event.venue}</p>}
                   {event.notes && <p className="mt-2 whitespace-pre-wrap text-sm text-[#504779]">{event.notes}</p>}
                 </div>
-                <button type="button" className={buttonClass} aria-expanded={managedEventId === event.id}
-                  onClick={() => setManagedEventId(managedEventId === event.id ? null : event.id)}>
-                  {managedEventId === event.id ? "Close" : "Manage"}
-                </button>
+                <Link href={`/admin/events/${event.id}`} className={`${buttonClass} shrink-0 hover:bg-[#382B6A]`}
+                  aria-label={`Manage ${event.name}`}>
+                  Manage
+                </Link>
               </div>
-              {managedEventId === event.id && <EventStockManager eventId={event.id} />}
             </li>
           ))}
         </ul>

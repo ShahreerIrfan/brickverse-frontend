@@ -37,13 +37,14 @@ export default function EventStockManager({ eventId }: { eventId: number }) {
     loadProducts(endpoint, controller.signal).then((data) => {
       if (!controller.signal.aborted) setProducts(data);
     }).catch(() => {
-      if (!controller.signal.aborted) setError("Could not load warehouse stock. Reopen Manage to retry.");
+      if (!controller.signal.aborted) setError("Could not load warehouse stock. Refresh the page to try again.");
     });
     return () => controller.abort();
   }, [endpoint]);
 
   const selected = products?.find((product) => product.id === productId);
   const assigned = products?.filter((product) => product.quantity > 0);
+  const totalUnits = assigned?.reduce((total, product) => total + product.quantity, 0) ?? 0;
   const term = search.trim().toLowerCase();
   const matches = products?.filter((product) => product.available > 0 &&
     (product.name.toLowerCase().includes(term) || product.sku?.toLowerCase().includes(term)));
@@ -80,32 +81,43 @@ export default function EventStockManager({ eventId }: { eventId: number }) {
       setProducts(await loadProducts(endpoint));
     } catch {
       setProducts(null);
-      setError("Could not refresh warehouse stock. Reopen Manage to continue.");
+      setError("Could not refresh warehouse stock. Refresh the page to continue.");
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <section className="mt-4 space-y-4 border-t border-[#E7DFF5] pt-4 text-[#171136]">
-      <h3 className="font-bold">Event stock</h3>
+    <section aria-label="Event stock" className="space-y-4 text-[#171136]">
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {notice && <p role="status" className="text-sm text-green-800">{notice}</p>}
       {!products && !error && <p role="status" className="text-sm">Loading warehouse stock…</p>}
       {products && (
-        <>
-          {assigned?.length ? (
-            <ul className="divide-y divide-[#E7DFF5] text-sm">
-              {assigned.map((product) => (
-                <li key={product.id} className="flex justify-between gap-3 py-2">
-                  <span>{product.name}{product.sku && ` (${product.sku})`}</span>
-                  <span className="shrink-0">{product.quantity} assigned</span>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="text-sm text-[#736E9B]">No products assigned yet.</p>}
-          <form onSubmit={transfer}>
-            <fieldset disabled={saving} className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_2fr_8rem_auto]">
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+          <div className="min-w-0 rounded-2xl border border-[#E7DFF5] bg-white shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7DFF5] p-5">
+              <h2 className="text-lg font-bold">Assigned products</h2>
+              <span className="rounded-full bg-[#F3EEFC] px-3 py-1 text-xs font-semibold text-[#504779]">
+                {totalUnits.toLocaleString()} {totalUnits === 1 ? "unit" : "units"}
+              </span>
+            </div>
+            {assigned?.length ? (
+              <ul className="divide-y divide-[#E7DFF5] px-5 text-sm">
+                {assigned.map((product) => (
+                  <li key={product.id} className="flex items-center justify-between gap-4 py-3">
+                    <div className="min-w-0 break-words">
+                      <p className="font-semibold">{product.name}</p>
+                      {product.sku && <p className="mt-0.5 text-xs text-[#736E9B]">{product.sku}</p>}
+                    </div>
+                    <span className="shrink-0 font-semibold tabular-nums">{product.quantity.toLocaleString()}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="p-5 text-sm text-[#736E9B]">No products assigned yet.</p>}
+          </div>
+          <form onSubmit={transfer} className="min-w-0 space-y-4 rounded-2xl border border-[#E7DFF5] bg-white p-5 shadow-sm">
+            <h2 className="text-lg font-bold">Add warehouse stock</h2>
+            <fieldset disabled={saving} className="grid gap-4">
               <label className="space-y-1 text-sm font-medium">
                 <span>Search by name or SKU</span>
                 <input type="search" className={inputClass} value={search} onChange={(event) => {
@@ -134,12 +146,12 @@ export default function EventStockManager({ eventId }: { eventId: number }) {
                   disabled={!selected} value={quantity} onChange={(event) => setQuantity(event.target.value)} />
               </label>
               <button type="submit" disabled={!selected?.available}
-                className="rounded-xl bg-[#241D54] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+                className="rounded-xl bg-[#241D54] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#382B6A] disabled:opacity-60">
                 {saving ? "Adding…" : "Add to event"}
               </button>
             </fieldset>
           </form>
-        </>
+        </div>
       )}
     </section>
   );
