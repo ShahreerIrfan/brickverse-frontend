@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { getApiBaseUrl, getAuthHeaders } from "@/lib/api";
+import EventStockManager from "./EventStockManager";
 
 type EventDraft = {
   name: string;
@@ -31,6 +32,7 @@ export default function EventsManager() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [notice, setNotice] = useState("");
+  const [managedEventId, setManagedEventId] = useState<number | null>(null);
   const endpoint = `${getApiBaseUrl()}/events/`;
 
   useEffect(() => {
@@ -160,12 +162,21 @@ export default function EventsManager() {
         <ul className="space-y-3">
           {events.map((event) => (
             <li key={event.id} className={`${cardClass} break-words`}>
-              <h2 className="font-bold text-[#171136]">{event.name}</h2>
-              <p className="mt-1 text-sm text-[#736E9B]">
-                {dateFormat.formatRange(new Date(event.start_date), new Date(event.end_date))}
-              </p>
-              {event.venue && <p className="mt-1 text-sm text-[#504779]">{event.venue}</p>}
-              {event.notes && <p className="mt-2 whitespace-pre-wrap text-sm text-[#504779]">{event.notes}</p>}
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <h2 className="font-bold text-[#171136]">{event.name}</h2>
+                  <p className="mt-1 text-sm text-[#736E9B]">
+                    {dateFormat.formatRange(new Date(event.start_date), new Date(event.end_date))}
+                  </p>
+                  {event.venue && <p className="mt-1 text-sm text-[#504779]">{event.venue}</p>}
+                  {event.notes && <p className="mt-2 whitespace-pre-wrap text-sm text-[#504779]">{event.notes}</p>}
+                </div>
+                <button type="button" className={buttonClass} aria-expanded={managedEventId === event.id}
+                  onClick={() => setManagedEventId(managedEventId === event.id ? null : event.id)}>
+                  {managedEventId === event.id ? "Close" : "Manage"}
+                </button>
+              </div>
+              {managedEventId === event.id && <EventStockManager eventId={event.id} />}
             </li>
           ))}
         </ul>
