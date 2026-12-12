@@ -154,7 +154,6 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
   const pathname = usePathname();
   const eventDetailId = pathname.match(/^\/admin\/events\/([^/]+)\/?$/)?.[1];
   const eventOrdersRoute = pathname.match(/^\/admin\/events\/orders(?:\/(\d+))?\/?$/);
-  const [eventMenuExpanded, setEventMenuExpanded] = useState<boolean | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<StoreEvent | null>(null);
 
   // Dynamic user display name & avatar resolution (First Name, Last Name, Avatar initial)
@@ -176,7 +175,6 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
 
   // Navigation State - initialized from prop or URL
   const [activeNav, setActiveNav] = useState<ActiveNav>(initialNav || "dashboard");
-  const eventMenuOpen = eventMenuExpanded ?? activeNav === "events";
   const [sidebarPreference, setSidebarCollapsed] = useState<boolean | null>(null);
   const narrowScreen = useSyncExternalStore(
     subscribeToNarrowScreen, () => window.matchMedia(narrowScreenQuery).matches, () => false,
@@ -2617,31 +2615,15 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
               </Link>
               <button
                 type="button"
-                onClick={() => setEventMenuExpanded(!eventMenuOpen)}
-                title="Event"
-                aria-label="Event"
-                aria-expanded={eventMenuOpen}
+                onClick={() => navigateTo("events")}
+                title="Event List"
+                aria-label="Event List"
+                aria-current={activeNav === "events" && !eventDetailId && !eventOrdersRoute ? "page" : undefined}
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${activeNav === "events" ? "bg-[#2A2159] text-white" : "text-[#C7C0E8] hover:text-white hover:bg-[#2A2159]/60"}`}
               >
                 <IconTicket className="w-4 h-4 shrink-0 text-[#A79FD1]" />
-                {!sidebarCollapsed && <span>Event</span>}
-                {!sidebarCollapsed && <IconChevronDown className={`ml-auto size-3.5 transition-transform ${eventMenuOpen ? "rotate-180" : ""}`} />}
+                {!sidebarCollapsed && <span>Event List</span>}
               </button>
-              {eventMenuOpen && (
-                <div className={`space-y-1 ${sidebarCollapsed ? "" : "pl-6"}`}>
-                  {[
-                    { label: "Event List", url: "/admin/events", active: activeNav === "events" && !eventOrdersRoute, Icon: IconLayers },
-                    { label: "Event Orders", url: "/admin/events/orders", active: activeNav === "events" && !!eventOrdersRoute, Icon: IconOrders },
-                  ].map(({ label, url, active, Icon }) => (
-                    <button key={url} type="button" title={label} aria-label={label} aria-current={active ? "page" : undefined}
-                      onClick={() => navigateTo("events", url)}
-                      className={`flex w-full items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold ${active ? "bg-[#2A2159] text-white" : "text-[#C7C0E8] hover:bg-[#2A2159]/60 hover:text-white"}`}>
-                      <Icon className="size-4 shrink-0" />
-                      {!sidebarCollapsed && label}
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
           </div>
         </div>
@@ -7210,16 +7192,23 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
           {/* ============================================================= */}
           {activeNav.startsWith("expenses") && <ExpensesManager />}
           {activeNav === "events" && (eventOrdersRoute
-            ? <EventOrdersManager eventId={eventOrdersRoute[1] ?? ""} onSelectEvent={(id) => {
-                navigateTo("events", id ? `/admin/events/orders/${id}` : "/admin/events/orders");
-              }} />
+            ? <EventOrdersManager
+                key={eventOrdersRoute[1] ?? "orders"}
+                eventId={eventOrdersRoute[1]}
+                initialEvent={String(selectedEvent?.id) === eventOrdersRoute[1] ? selectedEvent : null}
+                onBack={() => navigateTo("events", eventOrdersRoute[1] ? `/admin/events/${eventOrdersRoute[1]}` : "/admin/events")}
+                onEventList={() => navigateTo("events")}
+              />
             : eventDetailId
             ? <EventDetail
                 key={eventDetailId}
                 eventId={eventDetailId}
                 initialEvent={String(selectedEvent?.id) === eventDetailId ? selectedEvent : null}
                 onBack={() => navigateTo("events")}
-                onViewOrders={() => navigateTo("events", `/admin/events/orders/${eventDetailId}`)}
+                onViewOrders={(event) => {
+                  setSelectedEvent(event);
+                  navigateTo("events", `/admin/events/orders/${event.id}`);
+                }}
               />
             : <EventsManager onManage={(event) => {
                 setSelectedEvent(event);

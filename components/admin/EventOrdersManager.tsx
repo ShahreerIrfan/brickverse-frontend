@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getApiBaseUrl, getAuthHeaders } from "@/lib/api";
+import { IconArrowLeft, IconDollar, IconOrders } from "../icons";
 import { loadProducts, type EventProduct } from "./EventStockManager";
-import { type StoreEvent } from "./EventsManager";
+import { eventDateFormat, type StoreEvent } from "./EventsManager";
 
 const card = "space-y-4 rounded-3xl border border-[#EAE3F7] bg-white p-6 shadow-xs";
 const heading = "font-[family-name:var(--font-display)] font-extrabold";
@@ -37,37 +38,45 @@ async function eventApi<T>(path: string, options: RequestInit = {}): Promise<T> 
   return response.json();
 }
 
-export default function EventOrdersManager({ eventId, onSelectEvent }: {
-  eventId: string;
-  onSelectEvent: (id: string) => void;
+export default function EventOrdersManager({ eventId, initialEvent, onBack, onEventList }: {
+  eventId?: string;
+  initialEvent: StoreEvent | null;
+  onBack: () => void;
+  onEventList: () => void;
 }) {
-  const [events, setEvents] = useState<StoreEvent[] | null>(null);
+  const [event, setEvent] = useState(initialEvent);
   const [error, setError] = useState(false);
   useEffect(() => {
+    if (!eventId || initialEvent) return;
     const controller = new AbortController();
-    eventApi<StoreEvent[]>("", { signal: controller.signal }).then((data) => {
-      if (!controller.signal.aborted) setEvents(data);
+    eventApi<StoreEvent>(`${eventId}/`, { signal: controller.signal }).then((data) => {
+      if (!controller.signal.aborted) setEvent(data);
     }).catch(() => {
       if (!controller.signal.aborted) setError(true);
     });
     return () => controller.abort();
-  }, []);
-  const selected = events?.find((event) => String(event.id) === eventId);
+  }, [eventId, initialEvent]);
 
   return (
     <section className="space-y-6">
-      <h1 className={`${heading} text-2xl tracking-tight sm:text-3xl`}>Event Orders</h1>
-      <div className={card}>
-        <label className="grid max-w-md gap-1.5 text-xs font-bold">Event
-          <select className={input} disabled={!events} value={selected ? eventId : ""} onChange={(event) => onSelectEvent(event.target.value)}>
-            <option value="">{events ? "Select an event" : "Loading events…"}</option>
-            {events?.map((event) => <option key={event.id} value={event.id}>{event.name} ({event.start_date})</option>)}
-          </select>
-        </label>
-        {error && <p role="alert" className="text-sm text-red-700">Could not load events. Refresh the page to try again.</p>}
-        {events && eventId && !selected && <p role="alert" className="text-sm text-red-700">Event not found.</p>}
-      </div>
-      {selected && <EventSales key={selected.id} eventId={eventId} />}
+      <button type="button" onClick={error ? onEventList : onBack}
+        className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3F7] bg-white px-4 py-2 text-xs font-bold text-[#6043C7] shadow-xs hover:bg-[#F6F1FF]">
+        <IconArrowLeft className="size-3.5" />
+        {eventId && !error ? "Back to Event Details" : "Back to Events"}
+      </button>
+      <header className="flex items-start gap-4 rounded-3xl border border-[#EAE3F7] bg-white p-5 shadow-xs sm:p-6">
+        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[#F3EEFC] text-[#6043C7]"><IconOrders className="size-5" /></span>
+        <div className="min-w-0">
+          <h1 className={`${heading} break-words text-2xl tracking-tight sm:text-3xl`}>Event Orders</h1>
+          {event && <p className="mt-1 break-words text-xs text-[#736E9B] sm:text-sm">
+            <span className="font-bold text-[#171136]">{event.name}</span>
+            <span className="block sm:inline sm:before:content-['・']">{eventDateFormat.formatRange(new Date(event.start_date), new Date(event.end_date))}</span>
+          </p>}
+          {error && <p role="alert" className="mt-1 text-sm text-red-700">Could not load the event. Open it again from the Event List.</p>}
+          {!eventId && <p className="mt-1 text-sm text-[#736E9B]">Open an event from Event List to view its orders.</p>}
+        </div>
+      </header>
+      {eventId && !error && <EventSales key={eventId} eventId={eventId} />}
     </section>
   );
 }
@@ -157,11 +166,17 @@ function EventSales({ eventId }: { eventId: string }) {
       {data && (
         <>
           <dl className="grid gap-4 sm:grid-cols-2">
-            <div className={card}><dt className="text-xs font-bold text-[#736E9B]">Completed orders</dt><dd className="text-xl font-extrabold">{data.summary.orders.toLocaleString()}</dd></div>
-            <div className={card}><dt className="text-xs font-bold text-[#736E9B]">Sales revenue</dt><dd className="text-xl font-extrabold">{currency.format(Number(data.summary.revenue))}</dd></div>
+            <div className="flex items-center gap-3 rounded-2xl border border-[#EAE3F7] bg-white p-4 shadow-xs">
+              <IconOrders className="size-9 shrink-0 rounded-xl bg-[#F3EEFC] p-2 text-[#6043C7]" />
+              <div className="min-w-0"><dt className="text-xs font-bold text-[#736E9B]">Completed orders</dt><dd className={`${heading} break-words text-xl tabular-nums`}>{data.summary.orders.toLocaleString()}</dd></div>
+            </div>
+            <div className="flex items-center gap-3 rounded-2xl border border-[#EAE3F7] bg-white p-4 shadow-xs">
+              <IconDollar className="size-9 shrink-0 rounded-xl bg-[#E7F8F0] p-2 text-[#05704D]" />
+              <div className="min-w-0"><dt className="text-xs font-bold text-[#736E9B]">Sales revenue</dt><dd className={`${heading} break-words text-xl tabular-nums`}>{currency.format(Number(data.summary.revenue))}</dd></div>
+            </div>
           </dl>
           <form className={card} onSubmit={saveOrder}>
-            <h2 className={heading}>New Order</h2>
+            <h2 className={`${heading} border-b border-[#F0EBF8] pb-3`}>New Order</h2>
             {!available.length && <p className="text-sm text-[#736E9B]">No stock is available for sale at this event.</p>}
             <fieldset disabled={busy || !available.length} className="space-y-4">
               {lines.map((line) => {
@@ -194,7 +209,7 @@ function EventSales({ eventId }: { eventId: string }) {
                     {Object.entries(paymentMethods).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>
                 </label>
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3 rounded-xl bg-[#FAF8FF] p-2">
                   <span className="text-sm font-bold">Total {currency.format(total)}</span>
                   <button type="submit" className={action} disabled={busy}>{busy ? "Saving…" : "Save order"}</button>
                 </div>
@@ -202,14 +217,14 @@ function EventSales({ eventId }: { eventId: string }) {
             </fieldset>
           </form>
           <section className={card}>
-            <h2 className={heading}>Order history</h2>
+            <h2 className={`${heading} border-b border-[#F0EBF8] pb-3`}>Order history</h2>
             {!data.orders.length && <p className="text-sm text-[#736E9B]">No orders recorded yet.</p>}
             <ul className="divide-y divide-[#F0EBF8]">
               {data.orders.map((order) => (
                 <li key={order.id} className="space-y-2 py-3 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-bold">#{order.id} · {currency.format(Number(order.total))} · {paymentMethods[order.payment_method]}</p>
-                    <span className={order.cancelled_at ? "text-red-700" : "text-green-800"}>{order.cancelled_at ? "Cancelled" : "Completed"}</span>
+                    <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${order.cancelled_at ? "bg-[#FFF0F4] text-red-700" : "bg-[#E7F8F0] text-green-800"}`}>{order.cancelled_at ? "Cancelled" : "Completed"}</span>
                   </div>
                   <p className="text-xs text-[#736E9B]">{new Date(order.created_at).toLocaleString("en-BD", { timeZone: "Asia/Dhaka" })}</p>
                   <ul className="space-y-1 text-xs text-[#504779]">

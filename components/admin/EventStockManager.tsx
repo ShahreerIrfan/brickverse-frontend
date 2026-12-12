@@ -156,16 +156,23 @@ export default function EventStockManager({ eventId }: { eventId: string }) {
             <ul className="divide-y divide-[#E7DFF5] px-5 text-sm">
               {assigned.map((product) => (
                 <li key={product.id} className="space-y-2 py-3">
-                  <div className="min-w-0 break-words">
-                    <p className="font-semibold">{product.name}</p>
-                    {product.sku && <p className="mt-0.5 text-xs text-[#736E9B]">{product.sku}</p>}
+                  <div className="flex items-center gap-3">
+                    <Image src={getMediaUrl(product.image)} alt="" width={40} height={40} unoptimized loading="lazy"
+                      className="size-10 shrink-0 rounded-xl bg-[#F3EEFC] object-cover" />
+                    <div className="min-w-0 break-words">
+                      <p className="font-bold">{product.name}</p>
+                      {product.sku && <p className="mt-0.5 text-xs text-[#736E9B]">{product.sku}</p>}
+                    </div>
                   </div>
                   <dl className="grid grid-cols-4 gap-2 rounded-xl bg-[#FAF8FF] p-2 text-xs tabular-nums">
                     {[
                       ["Brought", product.quantity], ["Sold", product.sold_quantity],
                       ["Returned", product.returned_quantity], ["Remaining", product.remaining_quantity],
                     ].map(([label, count]) => (
-                      <div key={label}><dt className="text-[#736E9B]">{label}</dt><dd className="font-bold">{count.toLocaleString()}</dd></div>
+                      <div key={label} className="min-w-0 break-words">
+                        <dt className="text-[#736E9B]">{label}</dt>
+                        <dd className={`mt-0.5 font-bold ${label === "Remaining" ? "text-[#05704D]" : ""}`}>{count.toLocaleString()}</dd>
+                      </div>
                     ))}
                   </dl>
                   {returnId === product.id && product.remaining_quantity > 0 ? (
