@@ -1,10 +1,13 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { getApiBaseUrl, getAuthHeaders } from "@/lib/api";
+import Image from "next/image";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { getApiBaseUrl, getAuthHeaders, getMediaUrl } from "@/lib/api";
+import { IconChevronDown, IconSearch } from "../icons";
 
 type EventProduct = {
   id: string;
   name: string;
   sku: string | null;
+  image?: string | null;
   available: number;
   quantity: number;
 };
@@ -26,6 +29,9 @@ export default function EventStockManager({ eventId }: { eventId: string }) {
   const endpoint = `${getApiBaseUrl()}/events/${eventId}/products/`;
   const [products, setProducts] = useState<EventProduct[] | null>(null);
   const [search, setSearch] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const pickerId = useId();
+  const pickerButton = useRef<HTMLButtonElement>(null);
   const [productId, setProductId] = useState("");
   const [quantity, setQuantity] = useState("");
   const [saving, setSaving] = useState(false);
@@ -49,10 +55,17 @@ export default function EventStockManager({ eventId }: { eventId: string }) {
   const matches = products?.filter((product) => product.available > 0 &&
     (product.name.toLowerCase().includes(term) || product.sku?.toLowerCase().includes(term)));
 
+  function closePicker(restoreFocus = false) {
+    if (restoreFocus) pickerButton.current?.focus();
+    setPickerOpen(false);
+    setSearch("");
+  }
+
   async function transfer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const amount = Number(quantity);
     if (saving || !selected || !Number.isInteger(amount) || amount < 1 || amount > selected.available) return;
+    closePicker();
     setSaving(true);
     setError("");
     setNotice("");
@@ -120,28 +133,62 @@ export default function EventStockManager({ eventId }: { eventId: string }) {
         <form onSubmit={transfer} className="min-w-0 space-y-4 rounded-3xl border border-[#EAE3F7] bg-white p-6 shadow-xs">
           <h2 className="border-b border-[#F0EBF8] pb-3 font-[family-name:var(--font-display)] text-base font-extrabold">Add warehouse stock</h2>
           <fieldset disabled={saving || !products} className="grid gap-4">
-            <label className="grid gap-1.5 text-xs font-bold">
-              <span>Search by name or SKU</span>
-              <input type="search" className={inputClass} value={search} onChange={(event) => {
-                setSearch(event.target.value);
-                setProductId("");
-                setQuantity("");
-              }} />
-            </label>
-            <label className="grid min-w-0 gap-1.5 text-xs font-bold">
-              <span>Warehouse product</span>
-              <select className={inputClass} required value={productId} onChange={(event) => {
-                setProductId(event.target.value);
-                setQuantity("");
+            <div className="relative grid min-w-0 gap-1.5 text-xs font-bold"
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) closePicker();
+              }}
+              onKeyDown={(event) => {
+                if (pickerOpen && event.key === "Escape") {
+                  event.preventDefault();
+                  closePicker(true);
+                }
               }}>
-                <option value="">{!products || matches?.length ? "Select product" : "No in-stock products found"}</option>
-                {matches?.map((product) => (
-                  <option key={product.id} value={product.id}>
-                    {product.name}{product.sku && ` (${product.sku})`} · {product.available} available
-                  </option>
-                ))}
-              </select>
-            </label>
+              <span id={`${pickerId}-label`}>Warehouse product</span>
+              <button ref={pickerButton} type="button" aria-expanded={pickerOpen}
+                aria-labelledby={`${pickerId}-label ${pickerId}-value`}
+                aria-controls={pickerOpen ? pickerId : undefined}
+                className={`${inputClass} flex items-center justify-between gap-2 text-left`}
+                onClick={() => pickerOpen ? closePicker() : setPickerOpen(true)}>
+                <span id={`${pickerId}-value`} className="truncate">{selected?.name ?? "Select product"}</span>
+                <IconChevronDown className="size-4 shrink-0 text-[#736E9B]" />
+              </button>
+              {pickerOpen && (
+                <div id={pickerId} className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-xl border border-[#EAE3F7] bg-white shadow-lg">
+                  <div className="relative border-b border-[#F0EBF8] p-2">
+                    <IconSearch className="pointer-events-none absolute left-5 top-1/2 size-4 -translate-y-1/2 text-[#736E9B]" />
+                    <input autoFocus type="search" aria-label="Search by name or SKU" placeholder="Search by name or SKU"
+                      className={`${inputClass} pl-9`} value={search} onChange={(event) => setSearch(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") event.preventDefault();
+                      }} />
+                  </div>
+                  {matches?.length ? (
+                    <ul className="max-h-64 overflow-y-auto overscroll-contain p-1">
+                      {matches.map((product) => (
+                        <li key={product.id}>
+                          <button type="button" className={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-[#F6F1FF] focus-visible:bg-[#F6F1FF] ${product.id === productId ? "bg-[#F3EEFC]" : ""}`}
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => {
+                              setProductId(product.id);
+                              setQuantity("");
+                              closePicker(true);
+                            }}>
+                            <Image src={getMediaUrl(product.image)} alt="" width={32} height={32} unoptimized loading="lazy"
+                              className="size-8 shrink-0 rounded-md bg-[#F3EEFC] object-cover" />
+                            <span className="min-w-0">
+                              <span className="block break-words font-semibold">{product.name}</span>
+                              <span className="mt-0.5 block text-[11px] font-medium text-[#736E9B]">
+                                {product.sku && `${product.sku} · `}{product.available} available
+                              </span>
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p role="status" className="px-3 py-4 font-medium text-[#736E9B]">No in-stock products found.</p>}
+                </div>
+              )}
+            </div>
             <label className="grid gap-1.5 text-xs font-bold">
               <span>Quantity to add</span>
               <input className={inputClass} type="number" required min={1} step={1} max={selected?.available}
