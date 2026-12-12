@@ -4,10 +4,11 @@ import { IconArrowLeft, IconTicket } from "../icons";
 import EventStockManager from "./EventStockManager";
 import { eventDateFormat, type StoreEvent } from "./EventsManager";
 
-export default function EventDetail({ eventId, initialEvent, onBack }: {
+export default function EventDetail({ eventId, initialEvent, onBack, onViewOrders }: {
   eventId: string;
   initialEvent: StoreEvent | null;
   onBack: () => void;
+  onViewOrders: () => void;
 }) {
   const [event, setEvent] = useState(initialEvent);
   const [error, setError] = useState("");
@@ -42,10 +43,13 @@ export default function EventDetail({ eventId, initialEvent, onBack }: {
 
   return (
     <section className="w-full space-y-6">
-      <button type="button" onClick={onBack} className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#EAE3F7] bg-white px-4 py-2 text-xs font-bold text-[#7B5CFF] shadow-2xs transition-colors hover:bg-[#F6F1FF]">
-        <IconArrowLeft className="size-3.5" />
-        Back to Events
-      </button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button type="button" onClick={onBack} className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#EAE3F7] bg-white px-4 py-2 text-xs font-bold text-[#7B5CFF] shadow-2xs transition-colors hover:bg-[#F6F1FF]">
+          <IconArrowLeft className="size-3.5" />
+          Back to Events
+        </button>
+        {event && <button type="button" onClick={onViewOrders} className="rounded-xl bg-[#F6F1FF] px-4 py-2 text-xs font-bold text-[#6043C7] hover:bg-[#EFE9FF]">View Event Orders</button>}
+      </div>
       {loadError && <p role="alert" className="rounded-2xl bg-white p-5 text-sm text-red-700">{loadError}</p>}
       {!loadError && (
         <header className="rounded-3xl border border-[#EAE3F7] bg-white p-6 shadow-xs">

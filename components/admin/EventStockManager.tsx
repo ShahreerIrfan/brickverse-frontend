@@ -3,18 +3,21 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { getApiBaseUrl, getAuthHeaders, getMediaUrl } from "@/lib/api";
 import { IconChevronDown, IconSearch } from "../icons";
 
-type EventProduct = {
+export type EventProduct = {
   id: string;
   name: string;
   sku: string | null;
   image?: string | null;
   available: number;
   quantity: number;
+  sold_quantity: number;
+  returned_quantity: number;
+  remaining_quantity: number;
 };
 
 const inputClass = "w-full rounded-xl border border-[#EAE3F7] bg-[#FAF8FF] px-3 py-2.5 text-sm font-medium outline-none focus:border-[#7B5CFF] disabled:opacity-60";
 
-async function loadProducts(endpoint: string, signal?: AbortSignal): Promise<EventProduct[]> {
+export async function loadProducts(endpoint: string, signal?: AbortSignal): Promise<EventProduct[]> {
   const response = await fetch(endpoint, {
     headers: getAuthHeaders(),
     credentials: "include",
@@ -37,6 +40,7 @@ export default function EventStockManager({ eventId }: { eventId: string }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [returnId, setReturnId] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -90,6 +94,10 @@ export default function EventStockManager({ eventId }: { eventId: string }) {
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not add stock to this event.");
     }
+    await refreshStock();
+  }
+
+  async function refreshStock() {
     try {
       setProducts(await loadProducts(endpoint));
     } catch {
@@ -98,6 +106,36 @@ export default function EventStockManager({ eventId }: { eventId: string }) {
     } finally {
       setSaving(false);
     }
+  }
+
+  async function returnStock(event: FormEvent<HTMLFormElement>, product: EventProduct) {
+    event.preventDefault();
+    const amount = Number(new FormData(event.currentTarget).get("quantity"));
+    if (saving || !Number.isInteger(amount) || amount < 1 || amount > product.remaining_quantity) return;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${endpoint}return/`, {
+        method: "PUT",
+        headers: getAuthHeaders(),
+        credentials: "include",
+        body: JSON.stringify({
+          product_id: product.id,
+          previous_quantity: product.returned_quantity,
+          quantity: product.returned_quantity + amount,
+        }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.quantity?.[0] || "Could not return stock to the warehouse.");
+      }
+      setReturnId("");
+      setNotice(`Returned ${amount} unit(s) to the warehouse.`);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not return stock to the warehouse.");
+    }
+    await refreshStock();
   }
 
   return (
@@ -110,19 +148,38 @@ export default function EventStockManager({ eventId }: { eventId: string }) {
             <h2 className="font-[family-name:var(--font-display)] text-base font-extrabold">Assigned products</h2>
             {assigned && (
               <span className="rounded-full bg-[#F3EEFC] px-3 py-1 text-xs font-semibold text-[#504779]">
-                {totalUnits.toLocaleString()} {totalUnits === 1 ? "unit" : "units"}
+                {totalUnits.toLocaleString()} {totalUnits === 1 ? "unit" : "units"} brought
               </span>
             )}
           </div>
           {assigned?.length ? (
             <ul className="divide-y divide-[#E7DFF5] px-5 text-sm">
               {assigned.map((product) => (
-                <li key={product.id} className="flex items-center justify-between gap-4 py-3">
+                <li key={product.id} className="space-y-2 py-3">
                   <div className="min-w-0 break-words">
                     <p className="font-semibold">{product.name}</p>
                     {product.sku && <p className="mt-0.5 text-xs text-[#736E9B]">{product.sku}</p>}
                   </div>
-                  <span className="shrink-0 font-semibold tabular-nums">{product.quantity.toLocaleString()}</span>
+                  <dl className="grid grid-cols-4 gap-2 rounded-xl bg-[#FAF8FF] p-2 text-xs tabular-nums">
+                    {[
+                      ["Brought", product.quantity], ["Sold", product.sold_quantity],
+                      ["Returned", product.returned_quantity], ["Remaining", product.remaining_quantity],
+                    ].map(([label, count]) => (
+                      <div key={label}><dt className="text-[#736E9B]">{label}</dt><dd className="font-bold">{count.toLocaleString()}</dd></div>
+                    ))}
+                  </dl>
+                  {returnId === product.id && product.remaining_quantity > 0 ? (
+                    <form onSubmit={(event) => void returnStock(event, product)} className="flex flex-wrap items-end gap-2">
+                      <label className="grid gap-1 text-xs font-bold">Quantity to return
+                        <input name="quantity" type="number" min={1} max={product.remaining_quantity} step={1} defaultValue={product.remaining_quantity}
+                          required disabled={saving} className={`${inputClass} w-28`} />
+                      </label>
+                      <button type="submit" disabled={saving} className="rounded-xl bg-[#241D54] px-3 py-2.5 text-xs font-bold text-white disabled:opacity-50">Confirm return</button>
+                      <button type="button" disabled={saving} onClick={() => setReturnId("")} className="px-2 py-2 text-xs font-bold text-[#736E9B]">Cancel</button>
+                    </form>
+                  ) : product.remaining_quantity > 0 && (
+                    <button type="button" disabled={saving} onClick={() => setReturnId(product.id)} className="text-xs font-bold text-[#6043C7] hover:underline">Return to Warehouse</button>
+                  )}
                 </li>
               ))}
             </ul>
