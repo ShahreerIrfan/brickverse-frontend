@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getApiBaseUrl, getAuthHeaders } from "@/lib/api";
-import { IconArrowLeft, IconDollar, IconOrders } from "../icons";
+import { IconDollar, IconOrders } from "../icons";
 import { loadProducts, type EventProduct } from "./EventStockManager";
-import { eventDateFormat, type StoreEvent } from "./EventsManager";
 
 const card = "space-y-4 rounded-3xl border border-[#EAE3F7] bg-white p-6 shadow-xs";
 const heading = "font-[family-name:var(--font-display)] font-extrabold";
@@ -38,50 +37,7 @@ async function eventApi<T>(path: string, options: RequestInit = {}): Promise<T> 
   return response.json();
 }
 
-export default function EventOrdersManager({ eventId, initialEvent, onBack, onEventList }: {
-  eventId?: string;
-  initialEvent: StoreEvent | null;
-  onBack: () => void;
-  onEventList: () => void;
-}) {
-  const [event, setEvent] = useState(initialEvent);
-  const [error, setError] = useState(false);
-  useEffect(() => {
-    if (!eventId || initialEvent) return;
-    const controller = new AbortController();
-    eventApi<StoreEvent>(`${eventId}/`, { signal: controller.signal }).then((data) => {
-      if (!controller.signal.aborted) setEvent(data);
-    }).catch(() => {
-      if (!controller.signal.aborted) setError(true);
-    });
-    return () => controller.abort();
-  }, [eventId, initialEvent]);
-
-  return (
-    <section className="space-y-6">
-      <button type="button" onClick={error ? onEventList : onBack}
-        className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3F7] bg-white px-4 py-2 text-xs font-bold text-[#6043C7] shadow-xs hover:bg-[#F6F1FF]">
-        <IconArrowLeft className="size-3.5" />
-        {eventId && !error ? "Back to Event Details" : "Back to Events"}
-      </button>
-      <header className="flex items-start gap-4 rounded-3xl border border-[#EAE3F7] bg-white p-5 shadow-xs sm:p-6">
-        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[#F3EEFC] text-[#6043C7]"><IconOrders className="size-5" /></span>
-        <div className="min-w-0">
-          <h1 className={`${heading} break-words text-2xl tracking-tight sm:text-3xl`}>Event Orders</h1>
-          {event && <p className="mt-1 break-words text-xs text-[#736E9B] sm:text-sm">
-            <span className="font-bold text-[#171136]">{event.name}</span>
-            <span className="block sm:inline sm:before:content-['・']">{eventDateFormat.formatRange(new Date(event.start_date), new Date(event.end_date))}</span>
-          </p>}
-          {error && <p role="alert" className="mt-1 text-sm text-red-700">Could not load the event. Open it again from the Event List.</p>}
-          {!eventId && <p className="mt-1 text-sm text-[#736E9B]">Open an event from Event List to view its orders.</p>}
-        </div>
-      </header>
-      {eventId && !error && <EventSales key={eventId} eventId={eventId} />}
-    </section>
-  );
-}
-
-function EventSales({ eventId }: { eventId: string }) {
+export default function EventSales({ eventId }: { eventId: string }) {
   const path = `${eventId}/orders/`;
   const stockUrl = `${getApiBaseUrl()}/events/${eventId}/products/?assigned=1`;
   const [data, setData] = useState<OrderData | null>(null);

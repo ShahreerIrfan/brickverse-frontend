@@ -105,7 +105,6 @@ import CustomOrderPage from "./admin/CustomOrderPage";
 import ExpensesManager from "./admin/ExpensesManager";
 import EventsManager, { type StoreEvent } from "./admin/EventsManager";
 import EventDetail from "./admin/EventDetail";
-import EventOrdersManager from "./admin/EventOrdersManager";
 import { printOrderInvoice } from "@/lib/invoice";
 
 interface AdminDashboardProps {
@@ -152,8 +151,10 @@ function subscribeToNarrowScreen(onChange: () => void) {
 export default function AdminDashboard({ user, initialNav, initialOrderId, initialStoreId, initialBlogPostId }: AdminDashboardProps) {
   const { logout } = useAuth();
   const pathname = usePathname();
-  const eventDetailId = pathname.match(/^\/admin\/events\/([^/]+)\/?$/)?.[1];
   const eventOrdersRoute = pathname.match(/^\/admin\/events\/orders(?:\/(\d+))?\/?$/);
+  const eventDetailId = eventOrdersRoute
+    ? eventOrdersRoute[1]
+    : pathname.match(/^\/admin\/events\/([^/]+)\/?$/)?.[1];
   const [selectedEvent, setSelectedEvent] = useState<StoreEvent | null>(null);
 
   // Dynamic user display name & avatar resolution (First Name, Last Name, Avatar initial)
@@ -7191,24 +7192,13 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
           {/* VIEW: EXPENSES & OPERATING COSTS */}
           {/* ============================================================= */}
           {activeNav.startsWith("expenses") && <ExpensesManager />}
-          {activeNav === "events" && (eventOrdersRoute
-            ? <EventOrdersManager
-                key={eventOrdersRoute[1] ?? "orders"}
-                eventId={eventOrdersRoute[1]}
-                initialEvent={String(selectedEvent?.id) === eventOrdersRoute[1] ? selectedEvent : null}
-                onBack={() => navigateTo("events", eventOrdersRoute[1] ? `/admin/events/${eventOrdersRoute[1]}` : "/admin/events")}
-                onEventList={() => navigateTo("events")}
-              />
-            : eventDetailId
+          {activeNav === "events" && (eventDetailId
             ? <EventDetail
-                key={eventDetailId}
+                key={`${eventDetailId}-${eventOrdersRoute ? "orders" : "details"}`}
                 eventId={eventDetailId}
                 initialEvent={String(selectedEvent?.id) === eventDetailId ? selectedEvent : null}
+                initialTab={eventOrdersRoute ? "orders" : "details"}
                 onBack={() => navigateTo("events")}
-                onViewOrders={(event) => {
-                  setSelectedEvent(event);
-                  navigateTo("events", `/admin/events/orders/${event.id}`);
-                }}
               />
             : <EventsManager onManage={(event) => {
                 setSelectedEvent(event);

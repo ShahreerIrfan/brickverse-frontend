@@ -1,17 +1,30 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { getApiBaseUrl, getAuthHeaders } from "@/lib/api";
-import { IconArrowLeft, IconArrowRight, IconOrders, IconTicket } from "../icons";
+import { IconArrowLeft, IconBox, IconOrders, IconTicket, IconWallet } from "../icons";
+import EventExpensesManager from "./EventExpensesManager";
+import EventOrdersManager from "./EventOrdersManager";
 import EventStockManager from "./EventStockManager";
 import { eventDateFormat, type StoreEvent } from "./EventsManager";
 
-export default function EventDetail({ eventId, initialEvent, onBack, onViewOrders }: {
+const tabs = [
+  { id: "details", label: "Event Details", Icon: IconTicket },
+  { id: "inventory", label: "Inventory", Icon: IconBox },
+  { id: "expenses", label: "Expenses", Icon: IconWallet },
+  { id: "orders", label: "Event Orders", Icon: IconOrders },
+] as const;
+type EventTab = typeof tabs[number]["id"];
+
+export default function EventDetail({ eventId, initialEvent, initialTab, onBack }: {
   eventId: string;
   initialEvent: StoreEvent | null;
+  initialTab: EventTab;
   onBack: () => void;
-  onViewOrders: (event: StoreEvent) => void;
 }) {
   const [event, setEvent] = useState(initialEvent);
   const [error, setError] = useState("");
+  const [activeTab, setActiveTab] = useState<EventTab>(initialTab);
+  const tabListId = useId();
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
     if (initialEvent || !/^\d+$/.test(eventId)) return;
@@ -62,24 +75,60 @@ export default function EventDetail({ eventId, initialEvent, onBack, onViewOrder
                 {event ? (
                   <p className="mt-1 text-xs font-medium text-[#736E9B] sm:text-sm">
                     {eventDateFormat.formatRange(new Date(event.start_date), new Date(event.end_date))}
-                    {event.venue && <span className="block break-words sm:mt-1">{event.venue}</span>}
                   </p>
                 ) : <p role="status" className="mt-1 text-xs text-[#736E9B]">Loading event details…</p>}
               </div>
             </div>
-            {event && (
-              <button type="button" onClick={() => onViewOrders(event)}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#241D54] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#382B6A]">
-                <IconOrders className="size-4" />
-                View Event Orders
-                <IconArrowRight className="size-3.5" />
-              </button>
-            )}
           </div>
-          {event?.notes && <p className="mt-5 whitespace-pre-wrap break-words border-t border-[#F0EBF8] pt-4 text-sm text-[#736E9B]">{event.notes}</p>}
         </header>
       )}
-      {!loadError && <EventStockManager eventId={eventId} />}
+      {!loadError && (
+        <>
+          <div role="tablist" aria-label="Event management" className="flex gap-1 overflow-x-auto rounded-2xl border border-[#EAE3F7] bg-white p-1.5 shadow-xs">
+            {tabs.map(({ id, label, Icon }, index) => (
+              <button key={id} ref={(element) => { tabRefs.current[index] = element; }}
+                id={`${tabListId}-${id}`} type="button" role="tab" aria-selected={activeTab === id}
+                aria-controls={`${tabListId}-panel-${id}`} tabIndex={activeTab === id ? 0 : -1}
+                onClick={() => setActiveTab(id)}
+                onKeyDown={(keyboardEvent) => {
+                  const nextIndex = {
+                    ArrowLeft: (index + tabs.length - 1) % tabs.length,
+                    ArrowRight: (index + 1) % tabs.length,
+                    Home: 0,
+                    End: tabs.length - 1,
+                  }[keyboardEvent.key];
+                  if (typeof nextIndex !== "number") return;
+                  keyboardEvent.preventDefault();
+                  tabRefs.current[nextIndex]?.focus();
+                  setActiveTab(tabs[nextIndex].id);
+                }}
+                className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold transition-colors ${activeTab === id ? "bg-[#241D54] text-white" : "text-[#504779] hover:bg-[#F6F1FF]"}`}>
+                <Icon className="size-4" />{label}
+              </button>
+            ))}
+          </div>
+          {tabs.map(({ id }) => (
+            <div key={id} role="tabpanel" id={`${tabListId}-panel-${id}`} aria-labelledby={`${tabListId}-${id}`}
+              hidden={activeTab !== id} tabIndex={activeTab === id ? 0 : -1}>
+              {activeTab === id && (
+                id === "inventory" ? <EventStockManager eventId={eventId} /> :
+                id === "expenses" ? <EventExpensesManager eventId={eventId} /> :
+                id === "orders" ? <EventOrdersManager eventId={eventId} /> :
+                event && (
+                  <section className="space-y-4 rounded-3xl border border-[#EAE3F7] bg-white p-5 shadow-xs sm:p-6">
+                    <h2 className="border-b border-[#F0EBF8] pb-3 font-[family-name:var(--font-display)] text-base font-extrabold">Event information</h2>
+                    <dl className="grid gap-4 sm:grid-cols-2">
+                      <div><dt className="text-xs font-bold text-[#736E9B]">Event dates</dt><dd className="mt-1 text-sm font-semibold">{eventDateFormat.formatRange(new Date(event.start_date), new Date(event.end_date))}</dd></div>
+                      <div><dt className="text-xs font-bold text-[#736E9B]">Venue</dt><dd className="mt-1 break-words text-sm font-semibold">{event.venue || "No venue specified"}</dd></div>
+                      {event.notes && <div className="sm:col-span-2"><dt className="text-xs font-bold text-[#736E9B]">Notes</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm">{event.notes}</dd></div>}
+                    </dl>
+                  </section>
+                )
+              )}
+            </div>
+          ))}
+        </>
+      )}
     </section>
   );
 }
