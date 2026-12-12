@@ -7197,7 +7197,7 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
                 key={`${eventDetailId}-${eventOrdersRoute ? "orders" : "details"}`}
                 eventId={eventDetailId}
                 initialEvent={String(selectedEvent?.id) === eventDetailId ? selectedEvent : null}
-                initialTab={eventOrdersRoute ? "orders" : "details"}
+                initialTab={eventOrdersRoute ? "orders" : "overview"}
                 onBack={() => navigateTo("events")}
               />
             : <EventsManager onManage={(event) => {

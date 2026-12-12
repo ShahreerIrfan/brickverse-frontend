@@ -3,11 +3,12 @@ import { getApiBaseUrl, getAuthHeaders } from "@/lib/api";
 import { IconArrowLeft, IconBox, IconOrders, IconTicket, IconWallet } from "../icons";
 import EventExpensesManager from "./EventExpensesManager";
 import EventOrdersManager from "./EventOrdersManager";
+import EventOverview from "./EventOverview";
 import EventStockManager from "./EventStockManager";
 import { eventDateFormat, type StoreEvent } from "./EventsManager";
 
 const tabs = [
-  { id: "details", label: "Event Details", Icon: IconTicket },
+  { id: "overview", label: "Event Overview", Icon: IconTicket },
   { id: "inventory", label: "Inventory", Icon: IconBox },
   { id: "expenses", label: "Expenses", Icon: IconWallet },
   { id: "orders", label: "Event Orders", Icon: IconOrders },
@@ -114,16 +115,7 @@ export default function EventDetail({ eventId, initialEvent, initialTab, onBack 
                 id === "inventory" ? <EventStockManager eventId={eventId} /> :
                 id === "expenses" ? <EventExpensesManager eventId={eventId} /> :
                 id === "orders" ? <EventOrdersManager eventId={eventId} /> :
-                event && (
-                  <section className="space-y-4 rounded-3xl border border-[#EAE3F7] bg-white p-5 shadow-xs sm:p-6">
-                    <h2 className="border-b border-[#F0EBF8] pb-3 font-[family-name:var(--font-display)] text-base font-extrabold">Event information</h2>
-                    <dl className="grid gap-4 sm:grid-cols-2">
-                      <div><dt className="text-xs font-bold text-[#736E9B]">Event dates</dt><dd className="mt-1 text-sm font-semibold">{eventDateFormat.formatRange(new Date(event.start_date), new Date(event.end_date))}</dd></div>
-                      <div><dt className="text-xs font-bold text-[#736E9B]">Venue</dt><dd className="mt-1 break-words text-sm font-semibold">{event.venue || "No venue specified"}</dd></div>
-                      {event.notes && <div className="sm:col-span-2"><dt className="text-xs font-bold text-[#736E9B]">Notes</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm">{event.notes}</dd></div>}
-                    </dl>
-                  </section>
-                )
+                <EventOverview eventId={eventId} event={event} />
               )}
             </div>
           ))}
