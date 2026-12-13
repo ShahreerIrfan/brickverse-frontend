@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getApiBaseUrl, getAuthHeaders } from "@/lib/api";
-import { IconBox, IconDollar, IconOrders, IconWallet } from "../icons";
+import { IconBox, IconOrders, IconWallet } from "../icons";
 import EventOrderHistory, { eventApi, type OrderData } from "./EventOrderHistory";
 import { eventDateFormat, type StoreEvent } from "./EventsManager";
 
@@ -17,6 +17,10 @@ type Summary = {
 const currency = new Intl.NumberFormat("en-BD", { style: "currency", currency: "BDT" });
 const card = "min-w-0 rounded-3xl border border-[#EAE3F7] bg-white p-5 shadow-xs sm:p-6";
 const heading = "border-b border-[#F0EBF8] pb-3 font-[family-name:var(--font-display)] text-base font-extrabold";
+
+function TakaIcon({ className }: { className: string }) {
+  return <span aria-hidden="true" className={`${className} grid place-items-center text-xl leading-none font-semibold`}>৳</span>;
+}
 
 export default function EventOverview({ eventId, event }: { eventId: string; event: StoreEvent | null }) {
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -56,8 +60,8 @@ export default function EventOverview({ eventId, event }: { eventId: string; eve
       {summary && (
         <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
           {[
-            { label: "Sales revenue", value: currency.format(Number(summary.sales.revenue)), Icon: IconDollar, color: "bg-[#E7F8F0] text-[#05704D]" },
-            { label: "Net income", value: summary.net_income == null ? "Unavailable" : currency.format(Number(summary.net_income)), Icon: IconDollar, color: summary.net_income != null && Number(summary.net_income) < 0 ? "bg-[#FFF0F4] text-[#C42954]" : "bg-[#E7F8F0] text-[#05704D]", estimated: summary.net_income != null && summary.net_income_estimated, note: summary.net_income == null ? "Sold-item trade costs missing" : "Sales minus sold-item TP" },
+            { label: "Sales revenue", value: currency.format(Number(summary.sales.revenue)), Icon: TakaIcon, color: "bg-[#E7F8F0] text-[#05704D]" },
+            { label: "Net income", value: summary.net_income == null ? "Unavailable" : currency.format(Number(summary.net_income)), Icon: TakaIcon, color: summary.net_income != null && Number(summary.net_income) < 0 ? "bg-[#FFF0F4] text-[#C42954]" : "bg-[#E7F8F0] text-[#05704D]", estimated: summary.net_income != null && summary.net_income_estimated, note: summary.net_income == null ? "Sold-item trade costs missing" : "Sales minus sold-item TP" },
             { label: "Completed orders", value: summary.sales.orders.toLocaleString(), Icon: IconOrders, color: "bg-[#F3EEFC] text-[#6043C7]" },
             { label: "Event expenses", value: currency.format(Number(summary.expenses)), Icon: IconWallet, color: "bg-[#FFF0F4] text-[#C42954]" },
             { label: "Brought stock value (TP)", value: summary.product_trade_value == null ? "Unavailable" : currency.format(Number(summary.product_trade_value)), Icon: IconBox, color: "bg-[#FFF1DA] text-[#8C4C0D]", estimated: summary.product_trade_value != null && summary.product_trade_value_estimated },
