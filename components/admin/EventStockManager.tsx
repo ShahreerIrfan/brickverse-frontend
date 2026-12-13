@@ -13,6 +13,8 @@ export type EventProduct = {
   sold_quantity: number;
   returned_quantity: number;
   remaining_quantity: number;
+  trade_price?: string | null;
+  trade_price_estimated?: boolean;
 };
 
 const inputClass = "w-full rounded-xl border border-[#EAE3F7] bg-[#FAF8FF] px-3 py-2.5 text-sm font-medium outline-none focus:border-[#7B5CFF] disabled:opacity-60";

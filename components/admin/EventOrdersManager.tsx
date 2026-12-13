@@ -17,7 +17,7 @@ type Sale = {
   payment_method: keyof typeof paymentMethods;
   created_at: string;
   cancelled_at: string | null;
-  items: { product_name: string; quantity: number; unit_price: string }[];
+  items: { product_name: string; quantity: number; unit_price: string; unit_trade_price: string | null; trade_price_estimated?: boolean; net_profit: string | null }[];
 };
 type OrderData = { orders: Sale[]; summary: { orders: number; revenue: string } };
 type DraftLine = { id: number; product_id: string; quantity: string; unit_price: string };
@@ -133,10 +133,15 @@ export default function EventSales({ eventId }: { eventId: string }) {
           </dl>
           <form className={card} onSubmit={saveOrder}>
             <h2 className={`${heading} border-b border-[#F0EBF8] pb-3`}>New Order</h2>
+            <p className="text-xs text-[#615880]">Product profit is selling price minus trade price, before event expenses.</p>
             {!available.length && <p className="text-sm text-[#736E9B]">No stock is available for sale at this event.</p>}
             <fieldset disabled={busy || !available.length} className="space-y-4">
               {lines.map((line) => {
                 const product = available.find((item) => item.id === line.product_id);
+                const tradePrice = product?.trade_price;
+                const profit = tradePrice != null && line.unit_price !== "" && Number(line.quantity) > 0
+                  ? (Math.round(Number(line.unit_price) * 100) - Math.round(Number(tradePrice) * 100)) * Number(line.quantity) / 100
+                  : null;
                 return (
                   <div key={line.id} className="grid items-end gap-3 rounded-xl border border-[#F0EBF8] p-3 sm:grid-cols-[minmax(0,2fr)_1fr_1fr_auto]">
                     <label className="grid min-w-0 gap-1 text-xs font-bold">Product
@@ -154,6 +159,12 @@ export default function EventSales({ eventId }: { eventId: string }) {
                       <input required type="number" min={0} max="99999999.99" step="0.01" className={input} value={line.unit_price} onChange={(event) => updateLine(line.id, { unit_price: event.target.value })} />
                     </label>
                     <button type="button" disabled={lines.length === 1} onClick={() => setLines(lines.filter((item) => item.id !== line.id))} className="px-2 py-2.5 text-xs font-bold text-[#736E9B] disabled:opacity-50">Remove</button>
+                    {product && (
+                      <div className="flex flex-wrap gap-x-5 gap-y-2 rounded-lg bg-[#F6F1FF] px-3 py-2 text-xs font-semibold text-[#504779] sm:col-span-4">
+                        <span>Trade price / unit · {tradePrice == null ? "Unavailable" : currency.format(Number(tradePrice))}{tradePrice != null && product.trade_price_estimated ? " (estimated)" : ""}</span>
+                        {profit !== null && <span className={profit < 0 ? "text-red-700" : "text-green-800"}>Product profit · {currency.format(profit)}</span>}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -184,7 +195,17 @@ export default function EventSales({ eventId }: { eventId: string }) {
                   </div>
                   <p className="text-xs text-[#736E9B]">{new Date(order.created_at).toLocaleString("en-BD", { timeZone: "Asia/Dhaka" })}</p>
                   <ul className="space-y-1 text-xs text-[#504779]">
-                    {order.items.map((item, index) => <li key={index}>{item.quantity} × {item.product_name} · {currency.format(Number(item.unit_price))} each</li>)}
+                    {order.items.map((item, index) => (
+                      <li key={index} className="flex flex-wrap justify-between gap-x-4 gap-y-1 rounded-lg bg-[#FAF8FF] px-3 py-2">
+                        <span className="min-w-0 wrap-break-word">{item.quantity} × {item.product_name} · {currency.format(Number(item.unit_price))} each</span>
+                        <span className="flex flex-wrap gap-x-3">
+                          {item.unit_trade_price != null && <span>TP {currency.format(Number(item.unit_trade_price))} / unit</span>}
+                          <span className={item.net_profit == null ? "" : Number(item.net_profit) < 0 ? "font-bold text-red-700" : "font-bold text-green-800"}>
+                            {item.net_profit == null ? "Profit unavailable" : `${item.trade_price_estimated ? "Estimated profit" : "Profit"} ${currency.format(Number(item.net_profit))}`}
+                          </span>
+                        </span>
+                      </li>
+                    ))}
                   </ul>
                   {!order.cancelled_at && <button type="button" disabled={busy} className="text-xs font-bold text-red-700 hover:underline disabled:opacity-50"
                     onClick={() => {

@@ -26,10 +26,12 @@ export const eventDateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "me
 const dateTileFormat = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" });
 const dhakaDate = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Asia/Dhaka" });
 const eventStyles = {
-  upcoming: { label: "Upcoming", surface: "from-[#F0E7FF] to-[#FBF5FF]", accent: "text-[#542BA4]" },
-  active: { label: "In progress", surface: "from-[#D7F5EC] to-[#F0FCF6]", accent: "text-[#086B56]" },
-  ended: { label: "Ended", surface: "from-[#FFE2EB] to-[#FFF4EA]", accent: "text-[#963253]" },
+  upcoming: { label: "Upcoming", surface: "from-[#4A2391] to-[#7145C2]", accent: "text-[#542BA4]", tint: "bg-[#F0E7FF]" },
+  active: { label: "In progress", surface: "from-[#075F50] to-[#16826C]", accent: "text-[#086B56]", tint: "bg-[#DDF8EF]" },
+  ended: { label: "Ended", surface: "from-[#923252] to-[#BB4B6C]", accent: "text-[#963253]", tint: "bg-[#FFE8EF]" },
 };
+type EventStatus = keyof typeof eventStyles;
+const filters = ["all", "upcoming", "active", "ended"] as const;
 
 export default function EventsManager({ onManage }: { onManage: (event: StoreEvent) => void }) {
   const [events, setEvents] = useState<StoreEvent[] | null>(null);
@@ -39,8 +41,14 @@ export default function EventsManager({ onManage }: { onManage: (event: StoreEve
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [notice, setNotice] = useState("");
+  const [filter, setFilter] = useState<(typeof filters)[number]>("all");
   const endpoint = `${getApiBaseUrl()}/events/`;
   const today = dhakaDate.format(new Date());
+  const entries = (events ?? []).map((event): { event: StoreEvent; status: EventStatus } => ({
+    event,
+    status: event.start_date > today ? "upcoming" : event.end_date < today ? "ended" : "active",
+  }));
+  const shownEntries = filter === "all" ? entries : entries.filter(({ status }) => status === filter);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -93,6 +101,7 @@ export default function EventsManager({ onManage }: { onManage: (event: StoreEve
         (a, b) => b.start_date.localeCompare(a.start_date) || b.id - a.id,
       ));
       setDraft(emptyDraft);
+      setFilter("all");
       setFormOpen(false);
       setNotice(`Created ${created.name}.`);
     } catch (error) {
@@ -179,19 +188,35 @@ export default function EventsManager({ onManage }: { onManage: (event: StoreEve
         </div>
       )}
       {!!events?.length && (
+        <div role="group" aria-label="Filter events by status" className="flex flex-wrap gap-2 rounded-2xl border border-[#EAE3F7] bg-white p-2">
+          {filters.map((key) => {
+            const style = key === "all" ? null : eventStyles[key];
+            const count = key === "all" ? entries.length : entries.filter(({ status }) => status === key).length;
+            return (
+              <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}
+                className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${filter === key ? "border-[#241D54] bg-[#241D54] text-white" : `border-transparent hover:border-current ${style ? `${style.tint} ${style.accent}` : "bg-[#F3EEFC] text-[#504779]"}`}`}>
+                {style?.label ?? "All events"} <span className="tabular-nums">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {!!events?.length && !shownEntries.length && <p className={`${cardClass} text-sm text-[#615880]`}>No events match this status.</p>}
+      {!!shownEntries.length && (
         <ul className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-          {events.map((event) => {
-            const style = eventStyles[event.start_date > today ? "upcoming" : event.end_date < today ? "ended" : "active"];
+          {shownEntries.map(({ event, status }) => {
+            const style = eventStyles[status];
             const start = new Date(event.start_date);
             const dateParts = dateTileFormat.formatToParts(start);
             return (
               <li key={event.id} className="flex min-w-0 flex-col overflow-hidden rounded-3xl border border-[#EAE3F7] bg-white shadow-xs transition-shadow hover:shadow-md">
-                <div className={`flex flex-wrap items-start justify-between gap-3 bg-linear-to-br p-4 sm:p-5 ${style.surface} ${style.accent}`}>
-                  <span aria-hidden="true" className="grid size-14 place-content-center rounded-xl bg-white/85 text-center shadow-xs">
+                <div className={`relative isolate flex min-h-24 flex-wrap items-center justify-between gap-3 overflow-hidden bg-linear-to-br p-4 sm:p-5 ${style.surface}`}>
+                  <div aria-hidden="true" className="absolute -right-5 -top-14 -z-10 size-48 rotate-12 rounded-[2.5rem] border-[24px] border-white/10" />
+                  <span aria-hidden="true" className={`grid size-14 place-content-center rounded-xl bg-white text-center shadow-xs ${style.accent}`}>
                     <span className="text-xl leading-none font-extrabold tabular-nums">{dateParts.find(({ type }) => type === "day")?.value}</span>
                     <span className="mt-1 text-[10px] leading-none font-bold uppercase tracking-wider">{dateParts.find(({ type }) => type === "month")?.value}</span>
                   </span>
-                  <span className="rounded-full bg-white/85 px-3 py-1.5 text-xs font-bold">{style.label}</span>
+                  <span className="rounded-full border border-white/40 bg-black/15 px-3 py-1.5 text-xs font-bold text-white">{style.label}</span>
                 </div>
                 <div className="flex flex-1 flex-col gap-4 p-4 sm:p-5">
                   <div className="min-w-0 flex-1 wrap-break-word">

@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { getApiBaseUrl, getAuthHeaders } from "@/lib/api";
-import { IconDollar, IconOrders, IconWallet } from "../icons";
+import { IconBox, IconDollar, IconOrders, IconWallet } from "../icons";
 import { eventDateFormat, type StoreEvent } from "./EventsManager";
 
 type Summary = {
   sales: { orders: number; revenue: string };
   expenses: string;
+  product_trade_value: string | null;
+  product_trade_value_estimated: boolean;
   inventory: { brought: number; sold: number; returned: number; remaining: number };
 };
 
@@ -40,17 +42,19 @@ export default function EventOverview({ eventId, event }: { eventId: string; eve
       {error && <p role="alert" className={`${card} text-sm text-red-700`}>Could not load the overview. Reopen the tab or refresh to try again.</p>}
       {!summary && !error && <p role="status" className={`${card} text-sm text-[#736E9B]`}>Loading event overview…</p>}
       {summary && (
-        <dl className="grid gap-4 md:grid-cols-3">
+        <dl className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
           {[
             { label: "Sales revenue", value: currency.format(Number(summary.sales.revenue)), Icon: IconDollar, color: "bg-[#E7F8F0] text-[#05704D]" },
             { label: "Completed orders", value: summary.sales.orders.toLocaleString(), Icon: IconOrders, color: "bg-[#F3EEFC] text-[#6043C7]" },
             { label: "Event expenses", value: currency.format(Number(summary.expenses)), Icon: IconWallet, color: "bg-[#FFF0F4] text-[#C42954]" },
-          ].map(({ label, value, Icon, color }) => (
+            { label: "Brought stock value (TP)", value: summary.product_trade_value == null ? "Unavailable" : currency.format(Number(summary.product_trade_value)), Icon: IconBox, color: "bg-[#FFF1DA] text-[#8C4C0D]", estimated: summary.product_trade_value != null && summary.product_trade_value_estimated },
+          ].map(({ label, value, Icon, color, estimated }) => (
             <div key={label} className={`${card} flex items-center gap-3`}>
               <Icon className={`size-10 shrink-0 rounded-xl p-2.5 ${color}`} />
               <div className="min-w-0">
                 <dt className="text-xs font-bold text-[#736E9B]">{label}</dt>
                 <dd className="mt-1 break-words font-[family-name:var(--font-display)] text-xl font-extrabold tabular-nums">{value}</dd>
+                {estimated && <dd className="mt-1 text-xs text-[#615880]">Includes estimated costs</dd>}
               </div>
             </div>
           ))}
