@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { getApiBaseUrl, getAuthHeaders } from "@/lib/api";
-import { IconArrowRight, IconPlus, IconTicket } from "../icons";
+import { IconArrowRight, IconPin, IconPlus, IconTicket } from "../icons";
 
 type EventDraft = {
   name: string;
@@ -23,6 +23,13 @@ const inputClass = "block w-full min-w-0 rounded-xl border border-[#EAE3F7] bg-[
 const cardClass = "rounded-3xl border border-[#EAE3F7] bg-white p-5 shadow-xs sm:p-6";
 const buttonClass = "inline-flex items-center gap-2 rounded-xl bg-[#FF4D6D] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#ff3358] disabled:opacity-60";
 export const eventDateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
+const dateTileFormat = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" });
+const dhakaDate = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Asia/Dhaka" });
+const eventStyles = {
+  upcoming: { label: "Upcoming", surface: "from-[#F0E7FF] to-[#FBF5FF]", accent: "text-[#542BA4]" },
+  active: { label: "In progress", surface: "from-[#D7F5EC] to-[#F0FCF6]", accent: "text-[#086B56]" },
+  ended: { label: "Ended", surface: "from-[#FFE2EB] to-[#FFF4EA]", accent: "text-[#963253]" },
+};
 
 export default function EventsManager({ onManage }: { onManage: (event: StoreEvent) => void }) {
   const [events, setEvents] = useState<StoreEvent[] | null>(null);
@@ -33,6 +40,7 @@ export default function EventsManager({ onManage }: { onManage: (event: StoreEve
   const [saveError, setSaveError] = useState("");
   const [notice, setNotice] = useState("");
   const endpoint = `${getApiBaseUrl()}/events/`;
+  const today = dhakaDate.format(new Date());
 
   useEffect(() => {
     const controller = new AbortController();
@@ -96,13 +104,18 @@ export default function EventsManager({ onManage }: { onManage: (event: StoreEve
 
   return (
     <section className="space-y-5">
-      <header className={`${cardClass} flex flex-wrap items-center justify-between gap-4`}>
-        <div className="flex items-center gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[#FFF0F4] text-[#FF4D6D]"><IconTicket className="size-5" /></span>
-          <h1 className="font-[family-name:var(--font-display)] text-2xl font-extrabold tracking-tight text-[#171136] sm:text-3xl">Events</h1>
+      <header className="relative isolate flex flex-wrap items-center justify-between gap-5 overflow-hidden rounded-3xl bg-linear-to-br from-[#261452] via-[#50278C] to-[#942B70] p-5 text-white shadow-lg shadow-[#50278C]/15 sm:p-8">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-14 -top-28 -z-10 size-80 rounded-full border-[36px] border-white/10" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-36 right-28 -z-10 size-64 rounded-full bg-[#F975A9]/20" />
+        <div className="flex min-w-0 items-center gap-4">
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl border border-white/25 bg-white/15 text-[#FFD4E8]"><IconTicket className="size-6" /></span>
+          <div className="min-w-0">
+            <h1 className="font-[family-name:var(--font-display)] text-2xl font-extrabold tracking-tight sm:text-4xl">Events</h1>
+            {events && <p className="mt-1 text-xs font-medium text-[#F4DFFF] sm:text-sm">{events.length} {events.length === 1 ? "event" : "events"}</p>}
+          </div>
         </div>
         {!formOpen && (
-          <button type="button" className={buttonClass} disabled={!events} onClick={() => {
+          <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-[#FFE2EB] px-4 py-3 text-xs font-extrabold text-[#65183E] shadow-sm transition-colors hover:bg-white disabled:opacity-60" disabled={!events} onClick={() => {
             setNotice("");
             setFormOpen(true);
           }}>
@@ -159,25 +172,42 @@ export default function EventsManager({ onManage }: { onManage: (event: StoreEve
       {notice && <p role="status" className="text-sm text-green-800">{notice}</p>}
       {loadError && <p role="alert" className="text-sm text-red-700">{loadError}</p>}
       {!events && !loadError && <p role="status" className="text-sm text-[#736E9B]">Loading events…</p>}
-      {events?.length === 0 && <p className={`${cardClass} text-sm text-[#736E9B]`}>No events yet.</p>}
+      {events?.length === 0 && (
+        <div className="grid justify-items-center gap-3 rounded-3xl border border-dashed border-[#D8C7EE] bg-[#FCFAFF] px-5 py-10 text-center">
+          <span className="grid size-12 place-items-center rounded-2xl bg-[#F3E8FE] text-[#6939B2]"><IconTicket className="size-6" /></span>
+          <p className="text-sm font-semibold text-[#504779]">No events yet.</p>
+        </div>
+      )}
       {!!events?.length && (
-        <ul className="grid gap-4 xl:grid-cols-2">
-          {events.map((event) => (
-            <li key={event.id} className={`${cardClass} flex min-w-0 flex-col gap-4 break-words`}>
-              <div className="min-w-0 flex-1">
-                <h2 className="font-[family-name:var(--font-display)] text-base font-extrabold text-[#171136]">{event.name}</h2>
-                <p className="mt-1 text-sm text-[#736E9B]">
-                  {eventDateFormat.formatRange(new Date(event.start_date), new Date(event.end_date))}
-                </p>
-                {event.venue && <p className="mt-1 text-sm text-[#504779]">{event.venue}</p>}
-                {event.notes && <p className="mt-2 whitespace-pre-wrap text-sm text-[#504779]">{event.notes}</p>}
-              </div>
-              <button type="button" className="inline-flex items-center gap-2 self-start rounded-xl bg-[#F3EEFC] px-3.5 py-2 text-xs font-bold text-[#6043C7] hover:bg-[#EAE3F7]"
-                aria-label={`Manage ${event.name}`} onClick={() => onManage(event)}>
-                Manage <IconArrowRight className="size-3.5" />
-              </button>
-            </li>
-          ))}
+        <ul className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+          {events.map((event) => {
+            const style = eventStyles[event.start_date > today ? "upcoming" : event.end_date < today ? "ended" : "active"];
+            const start = new Date(event.start_date);
+            const dateParts = dateTileFormat.formatToParts(start);
+            return (
+              <li key={event.id} className="flex min-w-0 flex-col overflow-hidden rounded-3xl border border-[#EAE3F7] bg-white shadow-xs transition-shadow hover:shadow-md">
+                <div className={`flex flex-wrap items-start justify-between gap-3 bg-linear-to-br p-4 sm:p-5 ${style.surface} ${style.accent}`}>
+                  <span aria-hidden="true" className="grid size-14 place-content-center rounded-xl bg-white/85 text-center shadow-xs">
+                    <span className="text-xl leading-none font-extrabold tabular-nums">{dateParts.find(({ type }) => type === "day")?.value}</span>
+                    <span className="mt-1 text-[10px] leading-none font-bold uppercase tracking-wider">{dateParts.find(({ type }) => type === "month")?.value}</span>
+                  </span>
+                  <span className="rounded-full bg-white/85 px-3 py-1.5 text-xs font-bold">{style.label}</span>
+                </div>
+                <div className="flex flex-1 flex-col gap-4 p-4 sm:p-5">
+                  <div className="min-w-0 flex-1 wrap-break-word">
+                    <h2 className="font-[family-name:var(--font-display)] text-lg font-extrabold text-[#171136]">{event.name}</h2>
+                    <p className="mt-1 text-sm font-medium text-[#615880]">{eventDateFormat.formatRange(start, new Date(event.end_date))}</p>
+                    {event.venue && <p className="mt-2 flex items-start gap-1.5 text-sm text-[#504779]"><IconPin className="mt-0.5 size-4 shrink-0" /><span className="min-w-0">{event.venue}</span></p>}
+                    {event.notes && <p className="mt-2 line-clamp-2 whitespace-pre-wrap text-sm text-[#615880]">{event.notes}</p>}
+                  </div>
+                  <button type="button" className="inline-flex w-full items-center justify-between gap-2 rounded-xl border border-[#E3D5F4] bg-[#F8F2FE] px-3.5 py-2.5 text-xs font-extrabold text-[#542BA4] transition-colors hover:bg-[#EDE0FB]"
+                    aria-label={`Manage ${event.name}`} onClick={() => onManage(event)}>
+                    Manage <IconArrowRight className="size-4" />
+                  </button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>
