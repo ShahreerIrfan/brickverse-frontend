@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getApiBaseUrl, getAuthHeaders } from "@/lib/api";
 import { IconBox, IconDollar, IconOrders, IconWallet } from "../icons";
+import EventOrderHistory, { eventApi, type OrderData } from "./EventOrderHistory";
 import { eventDateFormat, type StoreEvent } from "./EventsManager";
 
 type Summary = {
@@ -20,6 +21,8 @@ const heading = "border-b border-[#F0EBF8] pb-3 font-[family-name:var(--font-dis
 export default function EventOverview({ eventId, event }: { eventId: string; event: StoreEvent | null }) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [error, setError] = useState(false);
+  const [orders, setOrders] = useState<OrderData["orders"] | null>(null);
+  const [ordersError, setOrdersError] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -36,6 +39,13 @@ export default function EventOverview({ eventId, event }: { eventId: string; eve
       }
     }
     void loadSummary();
+    eventApi<OrderData>(`${eventId}/orders/`, { signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) setOrders(data.orders);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setOrdersError(true);
+      });
     return () => controller.abort();
   }, [eventId]);
 
@@ -94,6 +104,14 @@ export default function EventOverview({ eventId, event }: { eventId: string; eve
           </section>
         )}
       </div>
+      {orders ? <EventOrderHistory orders={orders} /> : (
+        <section className={card}>
+          <h2 className={heading}>Order history</h2>
+          <p role={ordersError ? "alert" : "status"} className="mt-4 text-sm text-[#736E9B]">
+            {ordersError ? "Could not load event orders. Reopen the tab or refresh to try again." : "Loading event orders…"}
+          </p>
+        </section>
+      )}
     </section>
   );
 }
