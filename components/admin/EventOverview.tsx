@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { getApiBaseUrl, getAuthHeaders } from "@/lib/api";
 import { IconBox, IconOrders, IconWallet } from "../icons";
-import EventOrderHistory, { eventApi, type OrderData } from "./EventOrderHistory";
+import EventOrderHistory, { eventApi, type OrderData, type Sale } from "./EventOrderHistory";
+import EventOrdersManager from "./EventOrdersManager";
 import { eventDateFormat, type StoreEvent } from "./EventsManager";
 
 type Summary = {
@@ -27,6 +28,11 @@ export default function EventOverview({ eventId, event }: { eventId: string; eve
   const [error, setError] = useState(false);
   const [orders, setOrders] = useState<OrderData["orders"] | null>(null);
   const [ordersError, setOrdersError] = useState(false);
+  const [editor, setEditor] = useState<{ order: Sale | null } | null>(null);
+  const [refresh, setRefresh] = useState(0);
+  const [deleting, setDeleting] = useState(false);
+  const [orderNotice, setOrderNotice] = useState("");
+  const [orderActionError, setOrderActionError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -37,7 +43,10 @@ export default function EventOverview({ eventId, event }: { eventId: string; eve
         });
         if (!response.ok) throw new Error();
         const data: Summary = await response.json();
-        if (!controller.signal.aborted) setSummary(data);
+        if (!controller.signal.aborted) {
+          setSummary(data);
+          setError(false);
+        }
       } catch {
         if (!controller.signal.aborted) setError(true);
       }
@@ -45,13 +54,40 @@ export default function EventOverview({ eventId, event }: { eventId: string; eve
     void loadSummary();
     eventApi<OrderData>(`${eventId}/orders/`, { signal: controller.signal })
       .then((data) => {
-        if (!controller.signal.aborted) setOrders(data.orders);
+        if (!controller.signal.aborted) {
+          setOrders(data.orders);
+          setOrdersError(false);
+        }
       })
       .catch(() => {
         if (!controller.signal.aborted) setOrdersError(true);
       });
     return () => controller.abort();
-  }, [eventId]);
+  }, [eventId, refresh]);
+
+  function openEditor(order: Sale | null) {
+    setOrderActionError("");
+    setOrderNotice("");
+    setEditor({ order });
+  }
+
+  async function deleteOrder(order: Sale) {
+    const message = order.cancelled_at ? "" : " Its items will return to event stock.";
+    if (deleting || !window.confirm(`Delete order #${order.id}?${message}`)) return;
+    setDeleting(true);
+    setOrderNotice("");
+    setOrderActionError("");
+    try {
+      await eventApi(`${eventId}/orders/${order.id}/`, { method: "DELETE" });
+      setOrders((current) => current?.filter((item) => item.id !== order.id) ?? []);
+      setOrderNotice(`Order #${order.id} deleted.`);
+      setRefresh((value) => value + 1);
+    } catch (error) {
+      setOrderActionError(error instanceof Error ? error.message : "Could not delete the order.");
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   return (
     <section aria-label="Event overview" className="space-y-5">
@@ -108,7 +144,22 @@ export default function EventOverview({ eventId, event }: { eventId: string; eve
           </section>
         )}
       </div>
-      {orders ? <EventOrderHistory orders={orders} /> : (
+      {orderNotice && <p role="status" className="text-sm text-green-800">{orderNotice}</p>}
+      {orderActionError && <p role="alert" className="text-sm text-red-700">{orderActionError}</p>}
+      {orders && ordersError && <p role="alert" className="text-sm text-red-700">Could not refresh order history.</p>}
+      {editor && (
+        <EventOrdersManager key={editor.order?.id ?? "new-order"} eventId={eventId} editor={{
+          order: editor.order,
+          onClose: () => setEditor(null),
+          onSaved: () => {
+            setOrderNotice(editor.order ? `Order #${editor.order.id} updated.` : "Order created.");
+            setEditor(null);
+            setRefresh((value) => value + 1);
+          },
+        }} />
+      )}
+      {orders ? <EventOrderHistory orders={orders} busy={deleting || !!editor}
+        onCreate={() => openEditor(null)} onEdit={openEditor} onDelete={(order) => void deleteOrder(order)} /> : (
         <section className={card}>
           <h2 className={heading}>Order history</h2>
           <p role={ordersError ? "alert" : "status"} className="mt-4 text-sm text-[#736E9B]">

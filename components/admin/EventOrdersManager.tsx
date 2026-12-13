@@ -12,35 +12,57 @@ const currency = new Intl.NumberFormat("en-BD", { style: "currency", currency: "
 
 type DraftLine = { id: number; product_id: string; quantity: string; unit_price: string };
 
-export default function EventSales({ eventId }: { eventId: string }) {
+export default function EventSales({ eventId, editor }: {
+  eventId: string;
+  editor?: { order: Sale | null; onSaved: () => void; onClose: () => void };
+}) {
+  const editing = editor?.order;
+  const standaloneEditor = !!editor;
   const path = `${eventId}/orders/`;
   const stockUrl = `${getApiBaseUrl()}/events/${eventId}/products/?assigned=1`;
   const [data, setData] = useState<OrderData | null>(null);
   const [products, setProducts] = useState<EventProduct[]>([]);
-  const [lines, setLines] = useState<DraftLine[]>([{ id: 0, product_id: "", quantity: "1", unit_price: "" }]);
-  const [payment, setPayment] = useState("cash");
+  const [lines, setLines] = useState<DraftLine[]>(() => editing ? editing.items.map((item, id) => ({
+    id, product_id: item.product_id, quantity: String(item.quantity), unit_price: item.unit_price,
+  })) : [{ id: 0, product_id: "", quantity: "1", unit_price: "" }]);
+  const [payment, setPayment] = useState(editing?.payment_method ?? "cash");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const nextLine = useRef(1);
+  const [stockLoading, setStockLoading] = useState(true);
+  const formHeading = useRef<HTMLHeadingElement>(null);
+  const nextLine = useRef(lines.length);
   const requestId = useRef("");
 
   useEffect(() => {
     const controller = new AbortController();
     Promise.all([
-      eventApi<OrderData>(path, { signal: controller.signal }),
+      standaloneEditor ? Promise.resolve(null) : eventApi<OrderData>(path, { signal: controller.signal }),
       loadProducts(stockUrl, controller.signal),
     ]).then(([orders, stock]) => {
       if (controller.signal.aborted) return;
       setData(orders);
       setProducts(stock);
+      setStockLoading(false);
     }).catch(() => {
       if (!controller.signal.aborted) setError("Could not load event orders and stock. Refresh to try again.");
     });
     return () => controller.abort();
-  }, [path, stockUrl]);
+  }, [path, stockUrl, standaloneEditor]);
 
-  const available = products.filter((product) => product.remaining_quantity > 0);
+  useEffect(() => {
+    if (standaloneEditor) formHeading.current?.focus();
+  }, [standaloneEditor]);
+
+  const available = products.map((product) => {
+    const original = editing?.items.find((item) => item.product_id === product.id);
+    return original ? {
+      ...product,
+      remaining_quantity: product.remaining_quantity + original.quantity,
+      trade_price: original.unit_trade_price,
+      trade_price_estimated: original.trade_price_estimated,
+    } : product;
+  }).filter((product) => product.remaining_quantity > 0);
   const total = lines.reduce((amount, line) => amount + Number(line.quantity) * Number(line.unit_price), 0);
 
   function updateLine(id: number, patch: Partial<DraftLine>) {
@@ -51,10 +73,27 @@ export default function EventSales({ eventId }: { eventId: string }) {
     event.preventDefault();
     if (busy) return;
     requestId.current ||= crypto.randomUUID();
+    const items = lines.map(({ product_id, quantity, unit_price }) => ({ product_id, quantity, unit_price }));
+    if (editor) {
+      setBusy(true);
+      setError("");
+      try {
+        await eventApi<Sale>(editing ? `${path}${editing.id}/` : path, {
+          method: editing ? "PUT" : "POST",
+          body: JSON.stringify({ request_id: requestId.current, payment_method: payment, items }),
+        });
+        editor.onSaved();
+      } catch (error) {
+        setError(error instanceof Error ? error.message : "Could not save the order.");
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     await mutate(path, {
       request_id: requestId.current,
       payment_method: payment,
-      items: lines.map(({ product_id, quantity, unit_price }) => ({ product_id, quantity, unit_price })),
+      items,
     }, (order) => {
       requestId.current = "";
       setLines([{ id: nextLine.current++, product_id: "", quantity: "1", unit_price: "" }]);
@@ -93,10 +132,10 @@ export default function EventSales({ eventId }: { eventId: string }) {
     <div className="space-y-5">
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {notice && <p role="status" className="text-sm text-green-800">{notice}</p>}
-      {!data && !error && <p role="status" className="text-sm text-[#736E9B]">Loading event orders…</p>}
-      {data && (
+      {!data && !editor && !error && <p role="status" className="text-sm text-[#736E9B]">Loading event orders…</p>}
+      {(data || editor) && (
         <>
-          <dl className="grid gap-4 sm:grid-cols-2">
+          {data && <dl className="grid gap-4 sm:grid-cols-2">
             <div className="flex items-center gap-3 rounded-2xl border border-[#EAE3F7] bg-white p-4 shadow-xs">
               <IconOrders className="size-9 shrink-0 rounded-xl bg-[#F3EEFC] p-2 text-[#6043C7]" />
               <div className="min-w-0"><dt className="text-xs font-bold text-[#736E9B]">Completed orders</dt><dd className={`${heading} break-words text-xl tabular-nums`}>{data.summary.orders.toLocaleString()}</dd></div>
@@ -105,11 +144,15 @@ export default function EventSales({ eventId }: { eventId: string }) {
               <IconDollar className="size-9 shrink-0 rounded-xl bg-[#E7F8F0] p-2 text-[#05704D]" />
               <div className="min-w-0"><dt className="text-xs font-bold text-[#736E9B]">Sales revenue</dt><dd className={`${heading} break-words text-xl tabular-nums`}>{currency.format(Number(data.summary.revenue))}</dd></div>
             </div>
-          </dl>
+          </dl>}
           <form className={card} onSubmit={saveOrder}>
-            <h2 className={`${heading} border-b border-[#F0EBF8] pb-3`}>New Order</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F0EBF8] pb-3">
+              <h2 ref={formHeading} tabIndex={standaloneEditor ? -1 : undefined} className={heading}>{editing ? `Edit order #${editing.id}` : "New Order"}</h2>
+              {editor && <button type="button" disabled={busy} onClick={editor.onClose} className="text-xs font-bold text-[#6043C7] hover:underline">Close editor</button>}
+            </div>
             <p className="text-xs text-[#615880]">Product profit is selling price minus trade price, before event expenses.</p>
-            {!available.length && <p className="text-sm text-[#736E9B]">No stock is available for sale at this event.</p>}
+            {stockLoading && !error && <p role="status" className="text-sm text-[#736E9B]">Loading event stock…</p>}
+            {!stockLoading && !available.length && <p className="text-sm text-[#736E9B]">No stock is available for sale at this event.</p>}
             <fieldset disabled={busy || !available.length} className="space-y-4">
               {lines.map((line) => {
                 const product = available.find((item) => item.id === line.product_id);
@@ -147,7 +190,7 @@ export default function EventSales({ eventId }: { eventId: string }) {
                 className="rounded-xl bg-[#F6F1FF] px-3 py-2 text-xs font-bold text-[#6043C7] disabled:opacity-50">Add product</button>
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <label className="grid gap-1 text-xs font-bold">Payment method
-                  <select className={input} value={payment} onChange={(event) => setPayment(event.target.value)}>
+                  <select className={input} value={payment} onChange={(event) => setPayment(event.target.value as Sale["payment_method"])}>
                     {Object.entries(paymentMethods).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>
                 </label>
@@ -158,11 +201,11 @@ export default function EventSales({ eventId }: { eventId: string }) {
               </div>
             </fieldset>
           </form>
-          <EventOrderHistory orders={data.orders} busy={busy} onCancel={(order) => {
+          {data && <EventOrderHistory orders={data.orders} busy={busy} onCancel={(order) => {
             if (window.confirm(`Cancel order #${order.id} and restore its event stock?`)) {
               void mutate(`${path}${order.id}/cancel/`, {}, () => setNotice(`Order #${order.id} cancelled.`));
             }
-          }} />
+          }} />}
         </>
       )}
     </div>
