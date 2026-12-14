@@ -877,17 +877,12 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
   // Fetch all live backend data
   const fetchData = async () => {
     setRefreshing(true);
-    // Fetch live KPI stats in parallel immediately so revenue and cards load in milliseconds
-    getAdminStats().then((stats) => {
-      if (stats) setStatsData(stats);
-    }).catch(() => {});
     getExpenseSummary().then((exp) => {
       if (exp) setExpenseSummary(exp);
     }).catch(() => {});
 
     try {
-      const [stats, prods, cats, tree, ords, usrs, strs, exp] = await Promise.all([
-        getAdminStats(),
+      const [prods, cats, tree, ords, usrs, strs, exp] = await Promise.all([
         getAllProducts({ all: true }),
         getCategories(),
         getCategoryTree(),
@@ -896,7 +891,6 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
         getAllStores(),
         getExpenseSummary(),
       ]);
-      if (stats) setStatsData(stats);
       if (prods && Array.isArray(prods)) setProducts(prods);
       if (cats && Array.isArray(cats)) setCategories(cats);
       if (tree && Array.isArray(tree)) setCategoryTree(tree);
@@ -1095,6 +1089,7 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
 
   // Re-fetch backend stats dynamically on date filter change
   useEffect(() => {
+    if (activeNav !== "dashboard") return;
     let active = true;
     getAdminStats({
       range: dashboardDateRange,
@@ -1108,7 +1103,7 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
     return () => {
       active = false;
     };
-  }, [dashboardDateRange, effectiveStartDate, effectiveEndDate]);
+  }, [activeNav, dashboardDateRange, effectiveStartDate, effectiveEndDate]);
 
   // Filtered orders matching the date range for dashboard KPI cards
   const dashboardFilteredOrders = useMemo(() => {
@@ -3011,7 +3006,7 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
                       </span>
                       <span 
                         className="text-[10.5px] text-[#736E9B] truncate"
-                        title={`Actual Net = Orders Net (৳${Number((stats as any).order_net_income ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}) - Expenses (৳${Number((stats as any).total_expenses ?? totalExpenses ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })})`}
+                        title={`Store order profit (৳${Number(stats.order_net_income ?? 0).toFixed(2)}) − store expenses (৳${Number(totalExpenses).toFixed(2)}) + event net income (৳${Number(stats.event_net_income ?? 0).toFixed(2)})`}
                       >
                         {Number((stats as any).total_expenses ?? totalExpenses ?? 0) > 0 ? (
                           `-৳${Number((stats as any).total_expenses ?? totalExpenses ?? 0).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 })} exp`
@@ -3020,6 +3015,11 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
                         )}
                       </span>
                     </div>
+                    {stats.event_costs_missing ? (
+                      <p className="mt-2 text-xs text-[#8A4A00]">Partial total · some event trade costs are missing</p>
+                    ) : stats.event_costs_estimated ? (
+                      <p className="mt-2 text-xs text-[#736E9B]">Includes estimated event costs</p>
+                    ) : null}
                   </div>
                 </div>
               </div>
@@ -6748,12 +6748,9 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
                   });
                 }
 
-                // Sync products and stats in background
+                // Sync products in background
                 getAllProducts({ all: true }).then((prods) => {
                   if (prods && Array.isArray(prods)) setProducts(prods);
-                }).catch(() => {});
-                getAdminStats().then((data) => {
-                  if (data) setStatsData(data);
                 }).catch(() => {});
 
                 navigateTo("orders-single", `/admin/orders/${newOrder.id || newOrder.order_number}`);
