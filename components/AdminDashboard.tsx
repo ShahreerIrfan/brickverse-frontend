@@ -153,7 +153,7 @@ function subscribeToNarrowScreen(onChange: () => void) {
 }
 
 export default function AdminDashboard({ user, initialNav, initialOrderId, initialStoreId, initialBlogPostId }: AdminDashboardProps) {
-  const { logout } = useAuth();
+  const { logout, user, hasPermission } = useAuth();
   const pathname = usePathname();
   const eventOrdersRoute = pathname.match(/^\/admin\/events\/orders(?:\/(\d+))?\/?$/);
   const eventDetailId = eventOrdersRoute
