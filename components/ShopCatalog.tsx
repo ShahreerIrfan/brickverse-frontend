@@ -119,8 +119,12 @@ function ShopCatalogContent({
       }
     }
     const qs = params.toString();
-    const newPath = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
-    if (hadPage) {
+    let targetPathname = window.location.pathname;
+    if (targetPathname.startsWith("/category/")) {
+      targetPathname = newCat && newCat !== "all" ? `/category/${newCat}` : "/shop";
+    }
+    const newPath = qs ? `${targetPathname}?${qs}` : targetPathname;
+    if (hadPage || targetPathname !== window.location.pathname) {
       router.push(newPath, { scroll: false });
     } else {
       window.history.pushState(null, "", newPath);
