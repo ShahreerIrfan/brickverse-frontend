@@ -98,6 +98,8 @@ function ShopCatalogContent({
   const updateUrl = useCallback((newCat: string, newSub: string, newSort?: string) => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
+    const hadPage = params.has("page");
+    params.delete("page");
     if (newCat && newCat !== "all") {
       params.set("category", newCat);
     } else {
@@ -118,8 +120,12 @@ function ShopCatalogContent({
     }
     const qs = params.toString();
     const newPath = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
-    window.history.pushState(null, "", newPath);
-  }, []);
+    if (hadPage) {
+      router.push(newPath, { scroll: false });
+    } else {
+      window.history.pushState(null, "", newPath);
+    }
+  }, [router]);
 
   // Keep state in sync if URL parameters change (e.g. popstate / back / forward navigation)
   useEffect(() => {
