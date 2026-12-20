@@ -153,7 +153,7 @@ function subscribeToNarrowScreen(onChange: () => void) {
 }
 
 export default function AdminDashboard({ user, initialNav, initialOrderId, initialStoreId, initialBlogPostId }: AdminDashboardProps) {
-  const { logout, user, hasPermission } = useAuth();
+  const { logout, can } = useAuth();
   const pathname = usePathname();
   const eventOrdersRoute = pathname.match(/^\/admin\/events\/orders(?:\/(\d+))?\/?$/);
   const eventDetailId = eventOrdersRoute
@@ -1176,8 +1176,8 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
     commission_est: 0,
     growth_percent: 0,
   };
-  const canViewDashboard = hasPermission("dashboard.view");
-  const canViewFinancials = hasPermission("dashboard.view_financials");
+  const canViewDashboard = can("dashboard.view");
+  const canViewFinancials = can("dashboard.view_financials");
   const stats = {
     ...rawStats,
     total_net_income: canViewFinancials ? rawStats.total_net_income : 0,
