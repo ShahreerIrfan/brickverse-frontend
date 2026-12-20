@@ -17,6 +17,7 @@ import {
   getRoleInvites,
   createRoleInvite,
   deleteRoleInvite,
+  createUser,
 } from "@/lib/api";
 import PermissionMatrix from "./PermissionMatrix";
 import {
@@ -49,6 +50,10 @@ export default function RoleManager({ currentUser }: RoleManagerProps) {
   const [roleName, setRoleName] = useState("");
   const [roleDesc, setRoleDesc] = useState("");
   const [rolePerms, setRolePerms] = useState<string[]>([]);
+  const [roleUserEmail, setRoleUserEmail] = useState("");
+  const [roleUserPassword, setRoleUserPassword] = useState("");
+  const [roleUserFirstName, setRoleUserFirstName] = useState("");
+  const [roleUserLastName, setRoleUserLastName] = useState("");
   const [savingRole, setSavingRole] = useState(false);
 
   // Invite modal state
@@ -90,6 +95,10 @@ export default function RoleManager({ currentUser }: RoleManagerProps) {
     setRoleName("");
     setRoleDesc("");
     setRolePerms([]);
+    setRoleUserEmail("");
+    setRoleUserPassword("");
+    setRoleUserFirstName("");
+    setRoleUserLastName("");
     setRoleModal({ mode: "create" });
   };
 
@@ -120,11 +129,34 @@ export default function RoleManager({ currentUser }: RoleManagerProps) {
 
     setSavingRole(false);
     if (res.success) {
-      showToast(
-        roleModal?.mode === "edit"
-          ? `Role "${roleName}" updated.`
-          : `Role "${roleName}" created.`
-      );
+      if (roleModal?.mode === "create" && roleUserEmail.trim()) {
+        if (!roleUserPassword || roleUserPassword.length < 6) {
+          showToast(`Role "${roleName}" created, but user password must be at least 6 characters.`);
+          setSavingRole(false);
+          setRoleModal(null);
+          await loadAll();
+          return;
+        }
+        const userRes = await createUser({
+          email: roleUserEmail.trim(),
+          password: roleUserPassword,
+          first_name: roleUserFirstName.trim(),
+          last_name: roleUserLastName.trim(),
+          role: "staff",
+          custom_role: res.data?.id,
+        });
+        if (userRes.success) {
+          showToast(`Role "${roleName}" & user "${roleUserEmail.trim()}" created!`);
+        } else {
+          showToast(`Role "${roleName}" created, but failed to create user.`);
+        }
+      } else {
+        showToast(
+          roleModal?.mode === "edit"
+            ? `Role "${roleName}" updated.`
+            : `Role "${roleName}" created.`
+        );
+      }
       setRoleModal(null);
       await loadAll();
     } else {
@@ -446,6 +478,44 @@ export default function RoleManager({ currentUser }: RoleManagerProps) {
                   />
                 </div>
               </div>
+
+              {roleModal.mode === "create" && (
+                <div className="rounded-2xl border border-[#EAE3F7] bg-[#FAF8FE]/70 p-3.5 space-y-2.5">
+                  <p className="text-xs font-extrabold text-[#171136]">
+                    Assign User Account (Optional — login with email &amp; password)
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <input
+                      type="text"
+                      value={roleUserFirstName}
+                      onChange={(e) => setRoleUserFirstName(e.target.value)}
+                      placeholder="First Name (optional)"
+                      className="h-10 px-3 rounded-xl bg-white border border-[#EAE3F7] text-xs font-medium outline-none focus:border-[#FF4D6D]"
+                    />
+                    <input
+                      type="text"
+                      value={roleUserLastName}
+                      onChange={(e) => setRoleUserLastName(e.target.value)}
+                      placeholder="Last Name (optional)"
+                      className="h-10 px-3 rounded-xl bg-white border border-[#EAE3F7] text-xs font-medium outline-none focus:border-[#FF4D6D]"
+                    />
+                    <input
+                      type="email"
+                      value={roleUserEmail}
+                      onChange={(e) => setRoleUserEmail(e.target.value)}
+                      placeholder="User Email (e.g. staff@kawaiisubete.com)"
+                      className="h-10 px-3 rounded-xl bg-white border border-[#EAE3F7] text-xs font-medium outline-none focus:border-[#FF4D6D]"
+                    />
+                    <input
+                      type="password"
+                      value={roleUserPassword}
+                      onChange={(e) => setRoleUserPassword(e.target.value)}
+                      placeholder="Password (min 6 chars)"
+                      className="h-10 px-3 rounded-xl bg-white border border-[#EAE3F7] text-xs font-medium outline-none focus:border-[#FF4D6D]"
+                    />
+                  </div>
+                </div>
+              )}
 
               <PermissionMatrix
                 catalog={catalog}
