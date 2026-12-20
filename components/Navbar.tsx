@@ -28,9 +28,9 @@ export default function Navbar({ categories }: { categories?: Category[] } = {})
               <Image
                 src="/logo.png"
                 alt="Kawaii Subete"
-                width={130}
-                height={42}
-                className="h-8 sm:h-10 w-auto object-contain"
+                width={180}
+                height={60}
+                className="h-11 sm:h-14 w-auto object-contain"
                 priority
               />
             </Link>
