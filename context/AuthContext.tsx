@@ -297,11 +297,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async () => {
-    try {
-      await Promise.allSettled([logoutUser(), signOutFirebase()]);
-    } catch (e) {
-      console.warn("Logout API call failed", e);
-    }
     setUser(null);
     try {
       localStorage.removeItem(USER_STORAGE_KEY);
@@ -311,6 +306,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (e) {
       console.warn("Failed to clear user or cart storage on logout", e);
+    }
+    try {
+      await Promise.allSettled([logoutUser(), signOutFirebase()]);
+    } catch (e) {
+      console.warn("Logout API call failed", e);
     }
   };
 
