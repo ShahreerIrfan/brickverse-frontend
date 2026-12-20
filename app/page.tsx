@@ -5,7 +5,6 @@ import CategoryRail from "@/components/CategoryRail";
 import Hero from "@/components/Hero";
 import PromoColumns from "@/components/PromoColumns";
 import HomepageSectionsFeed from "@/components/HomepageSectionsFeed";
-import PromoBanner from "@/components/PromoBanner";
 import Newsletter from "@/components/Newsletter";
 import Footer from "@/components/Footer";
 import BottomNav from "@/components/BottomNav";
@@ -92,7 +91,6 @@ export default async function Home() {
           initialNewArrivals={newArrivals}
         />
 
-        <PromoBanner />
         <Newsletter />
       </main>
 
