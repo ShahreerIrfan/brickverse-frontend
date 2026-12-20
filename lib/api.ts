@@ -449,6 +449,7 @@ export async function logoutUser() {
   try {
     const res = await fetch(`${getApiBaseUrl()}/auth/logout/`, {
       method: "POST",
+      credentials: "include",
     });
     return await res.json();
   } catch (error) {
