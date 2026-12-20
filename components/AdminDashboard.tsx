@@ -1161,7 +1161,7 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
     return Math.round((ordersNet - totalExpenses) * 100) / 100;
   }, [statsData?.stats?.total_net_income, dashboardFilteredOrders, totalExpenses]);
 
-  const stats = statsData?.stats || {
+  const rawStats = statsData?.stats || {
     total_net_income: totalNetIncome,
     total_expenses: totalExpenses,
     order_net_income: dashboardFilteredOrders.filter((o) => o.status !== "cancelled").reduce((acc, o) => acc + getOrderNetIncome(o).netIncome, 0),
@@ -1173,6 +1173,19 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
     active_vendors: 4,
     avg_rating: 5.0,
     profit_est: 0,
+  };
+  const canViewDashboard = hasPermission("dashboard.view");
+  const canViewFinancials = hasPermission("dashboard.view_financials");
+  const stats = {
+    ...rawStats,
+    total_net_income: canViewFinancials ? rawStats.total_net_income : 0,
+    total_expenses: canViewFinancials ? rawStats.total_expenses : 0,
+    order_net_income: canViewFinancials ? rawStats.order_net_income : 0,
+    total_revenue: canViewFinancials ? rawStats.total_revenue : 0,
+    profit_est: canViewFinancials ? rawStats.profit_est : 0,
+    total_orders: canViewDashboard ? rawStats.total_orders : 0,
+    total_customers: canViewDashboard ? rawStats.total_customers : 0,
+  };
     commission_est: 0,
     growth_percent: 0,
   };
@@ -2724,7 +2737,7 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
                     {userFullName}
                   </span>
                   <span className="text-[11px] font-medium text-[#A79FD1] truncate">
-                    Store admin
+                    {user?.custom_role_name || (user?.role === "admin" ? "Store admin" : "Store staff")}
                   </span>
                 </div>
               )}
@@ -2807,7 +2820,7 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
                     {userFullName}
                   </span>
                   <span className="text-[10px] font-medium text-[#736E9B] leading-tight">
-                    Store admin
+                    {user?.custom_role_name || (user?.role === "admin" ? "Store admin" : "Store staff")}
                   </span>
                 </div>
                 <IconChevronDown className="w-3 h-3 text-[#736E9B] hidden sm:block" />
