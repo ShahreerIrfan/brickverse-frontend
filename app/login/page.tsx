@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { canAccessAdminPanel, getFirstPermittedAdminUrl } from "@/lib/permissions";
 import GoogleContinueButton from "@/components/GoogleContinueButton";
 import {
   IconClose,
@@ -75,9 +76,16 @@ function LoginForm() {
   // Redirect if already logged in
   useEffect(() => {
     if (!isLoading && isAuthenticated && user) {
-      router.replace(redirectParam);
+      const explicitRedirect = searchParams.get("redirect");
+      if (explicitRedirect) {
+        router.replace(explicitRedirect);
+      } else if (canAccessAdminPanel(user)) {
+        router.replace(getFirstPermittedAdminUrl(user));
+      } else {
+        router.replace("/dashboard");
+      }
     }
-  }, [isLoading, isAuthenticated, user, router, redirectParam]);
+  }, [isLoading, isAuthenticated, user, router, searchParams]);
 
   useEffect(() => {
     if (googleAuthError) {

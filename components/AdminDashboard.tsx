@@ -106,7 +106,8 @@ import ExpensesManager from "./admin/ExpensesManager";
 import EventsManager, { type StoreEvent } from "./admin/EventsManager";
 import EventDetail from "./admin/EventDetail";
 import RoleManager from "./admin/RoleManager";
-import { hasPerm, hasAnyPerm } from "@/lib/permissions";
+import { hasPerm, hasAnyPerm, type CustomRole } from "@/lib/permissions";
+import { getCustomRoles } from "@/lib/api";
 import { printOrderInvoice } from "@/lib/invoice";
 
 interface AdminDashboardProps {
@@ -647,6 +648,9 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
   const [submittingProduct, setSubmittingProduct] = useState(false);
   const [deletingProduct, setDeletingProduct] = useState<any | null>(null);
   const [isAddUserOpen, setIsAddUserOpen] = useState(false);
+  const [newUserRole, setNewUserRole] = useState<"customer" | "staff" | "admin">("customer");
+  const [newUserCustomRoleId, setNewUserCustomRoleId] = useState<string>("");
+  const [customRolesList, setCustomRolesList] = useState<CustomRole[]>([]);
 
   // Homepage Mega Menu (Appearance) State
   const [megaMenuSelection, setMegaMenuSelection] = useState<string[]>([]);
@@ -2052,10 +2056,13 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
     const phone = formData.get("phone") as string;
     const role = formData.get("role") as string;
 
-    const res = await createUser({ email, password, first_name, last_name, phone, role });
+    const custom_role = newUserRole === "staff" && newUserCustomRoleId ? Number(newUserCustomRoleId) : null;
+    const res = await createUser({ email, password, first_name, last_name, phone, role: newUserRole, custom_role });
     if (res.success) {
-      showToast(`✓ User account ${email} created as ${role.toUpperCase()}!`);
+      showToast(`✓ User account ${email} created!`);
       setIsAddUserOpen(false);
+      setNewUserRole("customer");
+      setNewUserCustomRoleId("");
       fetchData();
     } else {
       alert("Error creating user account.");
@@ -6793,7 +6800,10 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
 
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={() => setIsAddUserOpen(true)}
+                    onClick={() => {
+                      getCustomRoles().then(setCustomRolesList);
+                      setIsAddUserOpen(true);
+                    }}
                     className="bg-[#FF4D6D] hover:bg-[#ff3358] text-white text-xs font-bold px-4 py-2.5 rounded-2xl shadow-md transition-all flex items-center gap-1.5 cursor-pointer"
                   >
                     <IconPlus className="w-4 h-4" />
@@ -6834,6 +6844,16 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
                 >
                   Admins ({usersList.filter((u) => u.role === "admin").length})
                 </button>
+                <button
+                  onClick={() => setUserRoleFilter("staff")}
+                  className={`pb-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition-all cursor-pointer ${
+                    userRoleFilter === "staff"
+                      ? "border-[#FF4D6D] text-[#FF4D6D]"
+                      : "border-transparent text-[#736E9B] hover:text-[#171136]"
+                  }`}
+                >
+                  Custom Roles ({usersList.filter((u) => u.role === "staff").length})
+                </button>
               </div>
 
               {/* Users Data Table */}
@@ -6867,10 +6887,12 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
                               className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
                                 u.role === "admin"
                                   ? "bg-[#EFE9FF] text-[#7B5CFF] border border-[#7B5CFF]/30"
+                                  : u.role === "staff"
+                                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                                   : "bg-[#FFF1F4] text-[#FF4D6D] border border-[#FF4D6D]/30"
                               }`}
                             >
-                              {u.role}
+                              {u.role === "staff" ? (u.custom_role_name || "Custom Role") : u.role}
                             </span>
                           </td>
                           <td className="py-3.5 text-[11px] text-[#736E9B] text-right">
@@ -7381,13 +7403,35 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
                   <label className="font-bold text-[#171136] block mb-1">Role</label>
                   <select
                     name="role"
+                    value={newUserRole}
+                    onChange={(e) => setNewUserRole(e.target.value as "customer" | "staff" | "admin")}
                     className="w-full p-2.5 rounded-xl border border-[#EAE3F7] bg-white focus:outline-none focus:border-[#FF4D6D]"
                   >
                     <option value="customer">Customer</option>
+                    <option value="staff">Custom Role (Staff)</option>
                     <option value="admin">Admin</option>
                   </select>
                 </div>
               </div>
+
+              {newUserRole === "staff" && (
+                <div>
+                  <label className="font-bold text-[#171136] block mb-1">Select Custom Role *</label>
+                  <select
+                    required
+                    value={newUserCustomRoleId}
+                    onChange={(e) => setNewUserCustomRoleId(e.target.value)}
+                    className="w-full p-2.5 rounded-xl border border-[#EAE3F7] bg-white focus:outline-none focus:border-[#FF4D6D]"
+                  >
+                    <option value="">-- Choose a Custom Role --</option>
+                    {customRolesList.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name} ({r.permissions?.length || 0} permissions)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div>
                 <label className="font-bold text-[#171136] block mb-1">Phone Number (Optional)</label>
