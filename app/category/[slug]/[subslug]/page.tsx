@@ -115,7 +115,7 @@ export default async function SubcategoryPage({ params, searchParams }: Subcateg
   const subSeo = getSubcategorySeo(slug, subslug);
 
   const currentPage = Math.max(1, Number(resolvedParams?.page) || 1);
-  const pageSize = 24;
+  const pageSize = 30;
   const initialSort = resolvedParams?.sort || "newest";
 
   const qs = new URLSearchParams({

@@ -58,7 +58,7 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
   const apiBase = await getServerApiBaseUrl();
 
   const currentPage = Math.max(1, Number(resolvedParams?.page) || 1);
-  const pageSize = 24;
+  const pageSize = 30;
 
   const hasCategoryFilter = Boolean(
     (resolvedParams?.category && resolvedParams.category !== "all") ||
