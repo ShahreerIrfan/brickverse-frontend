@@ -35,10 +35,8 @@ interface RoleManagerProps {
 }
 
 export default function RoleManager({ currentUser }: RoleManagerProps) {
-  const [tab, setTab] = useState<"roles" | "invites">("roles");
   const [catalog, setCatalog] = useState<PermissionGroup[]>([]);
   const [roles, setRoles] = useState<CustomRole[]>([]);
-  const [invites, setInvites] = useState<RoleInvite[]>([]);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -76,14 +74,12 @@ export default function RoleManager({ currentUser }: RoleManagerProps) {
 
   const loadAll = async () => {
     setLoading(true);
-    const [catRes, rolesRes, invitesRes] = await Promise.all([
+    const [catRes, rolesRes] = await Promise.all([
       getPermissionCatalog(),
       getCustomRoles(),
-      getRoleInvites(),
     ]);
     setCatalog(Array.isArray(catRes?.catalog) ? catRes.catalog : []);
     setRoles(rolesRes);
-    setInvites(invitesRes);
     setLoading(false);
   };
 
@@ -236,16 +232,6 @@ export default function RoleManager({ currentUser }: RoleManagerProps) {
         </div>
 
         <div className="flex items-center gap-2.5">
-          {canInvite && (
-            <button
-              type="button"
-              onClick={openInviteModal}
-              className="bg-white hover:bg-[#F6F1FF] text-[#171136] border border-[#EAE3F7] text-xs font-bold px-4 py-2.5 rounded-2xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
-            >
-              <IconKey className="w-4 h-4 text-[#7B5CFF]" />
-              <span>Create Invite Link</span>
-            </button>
-          )}
           {canCreateRole && (
             <button
               type="button"
@@ -259,38 +245,11 @@ export default function RoleManager({ currentUser }: RoleManagerProps) {
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="flex border-b border-[#EAE3F7] gap-2">
-        <button
-          type="button"
-          onClick={() => setTab("roles")}
-          className={`pb-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition-all cursor-pointer ${
-            tab === "roles"
-              ? "border-[#FF4D6D] text-[#FF4D6D]"
-              : "border-transparent text-[#736E9B] hover:text-[#171136]"
-          }`}
-        >
-          Custom Roles ({roles.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("invites")}
-          className={`pb-3 px-4 font-bold text-xs sm:text-sm border-b-2 transition-all cursor-pointer ${
-            tab === "invites"
-              ? "border-[#FF4D6D] text-[#FF4D6D]"
-              : "border-transparent text-[#736E9B] hover:text-[#171136]"
-          }`}
-        >
-          Invite Links ({invites.length})
-        </button>
-      </div>
-
       {loading ? (
         <div className="bg-white rounded-3xl border border-[#EAE3F7] p-12 text-center text-xs text-[#736E9B]">
           Loading roles & permissions...
         </div>
-      ) : tab === "roles" ? (
-        roles.length === 0 ? (
+      ) : roles.length === 0 ? (
           <div className="bg-white rounded-3xl border border-dashed border-[#D9CEEE] p-12 text-center">
             <IconShield className="w-8 h-8 text-[#7B5CFF] mx-auto mb-2" />
             <p className="text-sm font-bold text-[#171136]">No custom roles yet</p>
@@ -353,75 +312,7 @@ export default function RoleManager({ currentUser }: RoleManagerProps) {
               </div>
             ))}
           </div>
-        )
-      ) : (
-        <div className="bg-white rounded-3xl border border-[#EAE3F7] p-6 shadow-xs overflow-x-auto">
-          {invites.length === 0 ? (
-            <p className="text-xs text-[#736E9B] text-center py-8">
-              No invite links created yet.
-            </p>
-          ) : (
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-[#EAE3F7] text-[#8A84A6]">
-                  <th className="pb-3 font-semibold">Email</th>
-                  <th className="pb-3 font-semibold">Role / Perms</th>
-                  <th className="pb-3 font-semibold">Status</th>
-                  <th className="pb-3 font-semibold text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F0EBF8]">
-                {invites.map((inv) => (
-                  <tr key={inv.id}>
-                    <td className="py-3.5 font-bold text-[#171136]">{inv.email}</td>
-                    <td className="py-3.5 text-[#736E9B]">
-                      {inv.custom_role_name
-                        ? inv.custom_role_name
-                        : `${inv.permissions?.length || 0} custom permissions`}
-                    </td>
-                    <td className="py-3.5">
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
-                          inv.is_used
-                            ? "bg-emerald-50 text-emerald-700"
-                            : inv.is_expired
-                            ? "bg-gray-100 text-gray-500"
-                            : "bg-[#FFF0F3] text-[#FF4D6D]"
-                        }`}
-                      >
-                        {inv.is_used ? "Accepted" : inv.is_expired ? "Expired" : "Pending"}
-                      </span>
-                    </td>
-                    <td className="py-3.5 text-right space-x-2">
-                      {!inv.is_used && !inv.is_expired && (
-                        <button
-                          type="button"
-                          onClick={() => handleCopyInvite(inv.token)}
-                          className="px-3 py-1.5 rounded-xl bg-[#F6F1FF] hover:bg-[#EFE9FF] text-[#7B5CFF] font-bold text-[11px] cursor-pointer"
-                        >
-                          Copy Link
-                        </button>
-                      )}
-                      {canDeleteRole && (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await deleteRoleInvite(inv.id);
-                            await loadAll();
-                          }}
-                          className="p-1.5 rounded-xl bg-[#FFF0F3] text-[#FF4D6D] cursor-pointer align-middle"
-                        >
-                          <IconTrash className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      )}
+        )}
 
       {/* Create / Edit Role Modal */}
       {roleModal && (
@@ -544,133 +435,6 @@ export default function RoleManager({ currentUser }: RoleManagerProps) {
         </div>
       )}
 
-      {/* Create Invite Link Modal (Matching Image 3) */}
-      {inviteModalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#171136]/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl border border-[#EAE3F7] shadow-2xl w-full max-w-3xl p-6 space-y-4 my-8">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <span className="w-9 h-9 rounded-2xl bg-[#FFF0F3] text-[#FF4D6D] flex items-center justify-center">
-                  <IconKey className="w-4 h-4" />
-                </span>
-                <div>
-                  <h2 className="font-extrabold text-lg text-[#171136]">
-                    Create Invite Link
-                  </h2>
-                  <p className="text-xs text-[#736E9B]">
-                    Select permissions for the new team member.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setInviteModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-[#F6F1FF] text-[#736E9B] flex items-center justify-center cursor-pointer"
-              >
-                <IconClose className="w-4 h-4" />
-              </button>
-            </div>
-
-            {createdInviteUrl ? (
-              <div className="space-y-4 py-4">
-                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium space-y-2">
-                  <p className="font-bold">Invite link generated for {inviteEmail}:</p>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      readOnly
-                      value={createdInviteUrl}
-                      className="flex-1 bg-white border border-emerald-200 rounded-xl px-3 py-2 text-xs font-mono text-[#171136]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard.writeText(createdInviteUrl);
-                        showToast("Invite link copied!");
-                      }}
-                      className="px-4 py-2 rounded-xl bg-[#171136] text-white font-bold text-xs cursor-pointer"
-                    >
-                      Copy
-                    </button>
-                  </div>
-                </div>
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => setInviteModalOpen(false)}
-                    className="px-5 py-2.5 rounded-2xl bg-[#FF4D6D] text-white text-xs font-bold cursor-pointer"
-                  >
-                    Done
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <form onSubmit={handleCreateInvite} className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-xs font-bold text-[#171136] block mb-1">
-                      Email Address *
-                    </label>
-                    <input
-                      type="email"
-                      required
-                      value={inviteEmail}
-                      onChange={(e) => setInviteEmail(e.target.value)}
-                      placeholder="employee@example.com"
-                      className="w-full h-11 px-3.5 rounded-2xl bg-[#F8F6FD] border border-[#EAE3F7] text-sm font-medium outline-none focus:border-[#FF4D6D]"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-[#171136] block mb-1">
-                      Assign Existing Role (Optional)
-                    </label>
-                    <select
-                      value={inviteRoleId}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setInviteRoleId(val);
-                        const found = roles.find((r) => String(r.id) === val);
-                        if (found) setInvitePerms(found.permissions || []);
-                      }}
-                      className="w-full h-11 px-3.5 rounded-2xl bg-[#F8F6FD] border border-[#EAE3F7] text-sm font-medium outline-none focus:border-[#FF4D6D]"
-                    >
-                      <option value="">Custom Permissions Only</option>
-                      {roles.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.name} ({r.permissions?.length || 0} perms)
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <PermissionMatrix
-                  catalog={catalog}
-                  selected={invitePerms}
-                  onChange={setInvitePerms}
-                />
-
-                <div className="flex justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setInviteModalOpen(false)}
-                    className="px-4 py-2.5 rounded-2xl bg-gray-100 text-gray-700 text-xs font-bold cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={savingInvite}
-                    className="px-5 py-2.5 rounded-2xl bg-[#FF4D6D] hover:bg-[#ff3358] text-white text-xs font-bold shadow-md cursor-pointer disabled:opacity-60"
-                  >
-                    {savingInvite ? "Generating..." : "Generate Invite Link"}
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

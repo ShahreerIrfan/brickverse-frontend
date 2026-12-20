@@ -169,8 +169,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     initAuth();
+
+    const handleFocus = () => {
+      getCurrentUser()
+        .then((res) => {
+          if (!active) return;
+          if (res && res.authenticated && res.user) {
+            const userObj = { ...res.user, token: res.token || res.user.token };
+            setUser(userObj);
+            localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userObj));
+          }
+        })
+        .catch(() => {});
+    };
+    if (typeof window !== "undefined") {
+      window.addEventListener("focus", handleFocus);
+    }
+
     return () => {
       active = false;
+      if (typeof window !== "undefined") {
+        window.removeEventListener("focus", handleFocus);
+      }
     };
   }, [router]);
 
