@@ -104,7 +104,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   const seo = getCategorySeo(slug);
 
   const currentPage = Math.max(1, Number(resolvedParams?.page) || 1);
-  const pageSize = 30;
+  const pageSize = 32;
 
   const isBundleDeals = seo.slug === "bundle-deals";
   const initialSort = resolvedParams?.sort || "newest";

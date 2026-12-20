@@ -233,7 +233,7 @@ function ShopCatalogContent({
     };
   }, []);
 
-  const PAGE_SIZE = propPageSize || 30;
+  const PAGE_SIZE = propPageSize || 32;
   const paramPage = Math.max(1, Number(searchParams.get("page")) || Number(propCurrentPage) || 1);
   const currentPage = paramPage;
   const [products, setProducts] = useState<Product[]>(initialProducts);
