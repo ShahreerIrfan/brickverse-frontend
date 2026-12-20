@@ -1173,6 +1173,8 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
     active_vendors: 4,
     avg_rating: 5.0,
     profit_est: 0,
+    commission_est: 0,
+    growth_percent: 0,
   };
   const canViewDashboard = hasPermission("dashboard.view");
   const canViewFinancials = hasPermission("dashboard.view_financials");
@@ -1185,9 +1187,6 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
     profit_est: canViewFinancials ? rawStats.profit_est : 0,
     total_orders: canViewDashboard ? rawStats.total_orders : 0,
     total_customers: canViewDashboard ? rawStats.total_customers : 0,
-  };
-    commission_est: 0,
-    growth_percent: 0,
   };
 
   const statusDist = statsData?.status_distribution || {
