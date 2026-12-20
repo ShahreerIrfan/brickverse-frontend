@@ -316,10 +316,10 @@ function ShopCatalogContent({
     if (queryKey === loadedKey.current) return; // already showing this query's page
     const controller = new AbortController();
     const requestId = ++requestRef.current;
-    pageRef.current = 1;
+    pageRef.current = currentPage;
     setLoadingFirst(true);
     setLoadError(false);
-    getProductsPage(buildQuery(), 1, PAGE_SIZE, controller.signal)
+    getProductsPage(buildQuery(), currentPage, PAGE_SIZE, controller.signal)
       .then((data) => {
         if (requestId !== requestRef.current) return;
         loadedKey.current = queryKey;
