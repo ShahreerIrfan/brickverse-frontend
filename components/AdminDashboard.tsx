@@ -2132,6 +2132,12 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
             </button>
 
             {/* 2) Products Accordion */}
+            {hasAnyPerm(user, [
+              "products.view", "products.create", "products.edit", "products.delete",
+              "products.bulk_delete", "products.toggle_active", "products.view_trade_price",
+              "product_lots.view", "product_lots.create", "product_lots.edit", "product_lots.delete",
+              "categories.view", "categories.create", "categories.edit", "categories.delete",
+            ]) && (
             <div className="space-y-1">
               <button
                 onClick={() => setProductsMenuOpen(!productsMenuOpen)}
@@ -2183,7 +2189,10 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
               )}
             </div>
 
+            )}
+
             {/* 2b) Orders Accordion (Immediately after Products) */}
+            {hasAnyPerm(user, ["orders.view", "orders.edit", "orders.update_status", "orders.delete", "orders.print_invoice", "orders.create_custom"]) && (
             <div className="space-y-1">
               <button
                 onClick={() => setOrdersMenuOpen(!ordersMenuOpen)}
@@ -2235,7 +2244,15 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
               )}
             </div>
 
+            )}
+
             {/* 2c) Appearance Accordion */}
+            {hasAnyPerm(user, [
+              "appearance.mega_menu.view", "appearance.mega_menu.edit",
+              "appearance.sections.view", "appearance.sections.edit",
+              "appearance.hero_slides.view", "appearance.hero_slides.create", "appearance.hero_slides.edit", "appearance.hero_slides.delete",
+              "appearance.promo_banners.view", "appearance.promo_banners.create", "appearance.promo_banners.edit", "appearance.promo_banners.delete",
+            ]) && (
             <div className="space-y-1">
               <button
                 onClick={() => setAppearanceMenuOpen(!appearanceMenuOpen)}
@@ -2309,7 +2326,13 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
               )}
             </div>
 
+            )}
+
             {/* 2c) Blog Accordion */}
+            {hasAnyPerm(user, [
+              "blog.view", "blog.create", "blog.edit", "blog.delete", "blog.upload_media",
+              "blog_taxonomy.view", "blog_taxonomy.create", "blog_taxonomy.edit", "blog_taxonomy.delete",
+            ]) && (
             <div className="space-y-1">
               <button
                 onClick={() => setBlogMenuOpen(!blogMenuOpen)}
@@ -2375,7 +2398,10 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
               )}
             </div>
 
+            )}
+
             {/* 2d) Marketing Accordion */}
+            {hasAnyPerm(user, ["coupons.view", "coupons.create", "coupons.edit", "coupons.delete", "coupons.toggle_active"]) && (
             <div className="space-y-1">
               <button
                 onClick={() => setMarketingMenuOpen(!marketingMenuOpen)}
@@ -2436,7 +2462,10 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
               )}
             </div>
 
+            )}
+
             {/* 4) Users Accordion */}
+            {hasAnyPerm(user, ["users.view", "users.create", "users.edit", "users.delete"]) && (
             <div className="space-y-1">
               <button
                 onClick={() => setUsersMenuOpen(!usersMenuOpen)}
@@ -2477,7 +2506,13 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
               )}
             </div>
 
+            )}
+
             {/* 5) Partner Stores Accordion */}
+            {hasAnyPerm(user, [
+              "stores.view", "stores.create", "stores.edit", "stores.delete",
+              "stores.add_product", "stores.record_sale", "stores.record_return", "stores.payments", "stores.settlement",
+            ]) && (
             <div className="space-y-1">
               <button
                 onClick={() => setStoresMenuOpen(!storesMenuOpen)}
@@ -2521,7 +2556,10 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
               )}
             </div>
 
+            )}
+
             {/* 6) Expenses Parent Menu */}
+            {hasAnyPerm(user, ["expenses.view", "expenses.create", "expenses.edit", "expenses.delete"]) && (
             <div className="space-y-1">
               <button
                 onClick={() => navigateTo("expenses-all")}
@@ -2538,6 +2576,8 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
                 </div>
               </button>
             </div>
+
+            )}
 
             {/* 6) Settings Accordion (Parent Menu with Change Password Submenu) */}
             <div className="space-y-1">
@@ -2581,6 +2621,7 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
             </div>
 
             {/* 7) Logs */}
+            {hasAnyPerm(user, ["logs.view", "logs.manage"]) && (
             <div className="space-y-1">
               <button
                 onClick={() => navigateTo("logs")}
@@ -2605,6 +2646,8 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
               </button>
             </div>
 
+            )}
+
             {/* STORE Section (Matching SVG) */}
             <div className="pt-4 border-t border-[#2E2760] space-y-1">
               {!sidebarCollapsed && (
@@ -2620,6 +2663,11 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
                 <IconStore className="w-4 h-4 text-[#A79FD1]" />
                 {!sidebarCollapsed && <span>View storefront</span>}
               </Link>
+              {hasAnyPerm(user, [
+                "events.view", "events.create", "events.manage_products", "events.return_stock",
+                "events.view_orders", "events.create_order", "events.cancel_order",
+                "events.view_expenses", "events.manage_expenses",
+              ]) && (
               <button
                 type="button"
                 onClick={() => navigateTo("events")}
@@ -2631,6 +2679,7 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
                 <IconTicket className="w-4 h-4 shrink-0 text-[#A79FD1]" />
                 {!sidebarCollapsed && <span>Event List</span>}
               </button>
+              )}
               {hasPerm(user, "roles.view") && (
                 <button
                   type="button"

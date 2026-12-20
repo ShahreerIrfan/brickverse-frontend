@@ -124,13 +124,8 @@ export default function AdminRoutePage({ params }: PageProps) {
       router.replace("/login");
     } else if (!isLoading && isAuthenticated && !canAccessAdminPanel(user)) {
       router.replace("/dashboard");
-    } else if (!isLoading && isAuthenticated && user?.role === "staff" && slug.length === 0) {
-      const firstUrl = getFirstPermittedAdminUrl(user);
-      if (firstUrl !== "/admin") {
-        router.replace(firstUrl);
-      }
     }
-  }, [isLoading, isAuthenticated, user, router, slug.length]);
+  }, [isLoading, isAuthenticated, user, router]);
 
   if (isLoading) {
     return (
