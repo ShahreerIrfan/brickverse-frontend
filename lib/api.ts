@@ -1061,17 +1061,166 @@ export async function getAllUsers(role?: string, search?: string) {
   }
 }
 
-export async function updateUserRole(userId: number | string, role: string) {
+export async function updateUserRole(userId: number | string, role: string, extra?: { custom_role?: number | null; extra_permissions?: string[] }) {
   try {
     const res = await fetch(`${getApiBaseUrl()}/auth/${userId}/`, {
       method: "PATCH",
       headers: getAuthHeaders(),
       credentials: "include",
-      body: JSON.stringify({ role }),
+      body: JSON.stringify({ role, ...(extra || {}) }),
     });
-    return { success: res.ok, data: await res.json() };
+    const data = await res.json().catch(() => null);
+    return { success: res.ok, data, error: !res.ok ? data?.error || data?.detail : undefined };
   } catch (error) {
+    return { success: false, error: "Failed to update user role" };
+  }
+}
+
+export async function getPermissionCatalog() {
+  try {
+    const res = await fetch(`${getApiBaseUrl()}/auth/permissions-catalog/`, {
+      headers: getAuthHeaders(),
+      credentials: "include",
+      cache: "no-store",
+    });
+    if (!res.ok) return { catalog: [], total_permissions: 0 };
+    return await res.json();
+  } catch {
+    return { catalog: [], total_permissions: 0 };
+  }
+}
+
+export async function getCustomRoles() {
+  try {
+    const res = await fetch(`${getApiBaseUrl()}/auth/roles/`, {
+      headers: getAuthHeaders(),
+      credentials: "include",
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function createCustomRole(payload: { name: string; description?: string; permissions: string[]; is_active?: boolean }) {
+  try {
+    const res = await fetch(`${getApiBaseUrl()}/auth/roles/`, {
+      method: "POST",
+      headers: getAuthHeaders(),
+      credentials: "include",
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => null);
+    return { success: res.ok, data, error: !res.ok ? data?.error || data?.name?.[0] || data?.detail || "Failed to create role" : undefined };
+  } catch {
+    return { success: false, error: "Failed to create role" };
+  }
+}
+
+export async function updateCustomRole(id: number | string, payload: { name?: string; description?: string; permissions?: string[]; is_active?: boolean }) {
+  try {
+    const res = await fetch(`${getApiBaseUrl()}/auth/roles/${id}/`, {
+      method: "PATCH",
+      headers: getAuthHeaders(),
+      credentials: "include",
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => null);
+    return { success: res.ok, data, error: !res.ok ? data?.error || data?.detail || "Failed to update role" : undefined };
+  } catch {
+    return { success: false, error: "Failed to update role" };
+  }
+}
+
+export async function deleteCustomRole(id: number | string) {
+  try {
+    const res = await fetch(`${getApiBaseUrl()}/auth/roles/${id}/`, {
+      method: "DELETE",
+      headers: getAuthHeaders(),
+      credentials: "include",
+    });
+    return { success: res.ok };
+  } catch {
     return { success: false };
+  }
+}
+
+export async function getRoleInvites() {
+  try {
+    const res = await fetch(`${getApiBaseUrl()}/auth/invites/`, {
+      headers: getAuthHeaders(),
+      credentials: "include",
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function createRoleInvite(payload: { email: string; custom_role?: number | null; permissions?: string[] }) {
+  try {
+    const res = await fetch(`${getApiBaseUrl()}/auth/invites/`, {
+      method: "POST",
+      headers: getAuthHeaders(),
+      credentials: "include",
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => null);
+    return { success: res.ok, data, error: !res.ok ? data?.error || data?.detail || "Failed to create invite" : undefined };
+  } catch {
+    return { success: false, error: "Failed to create invite" };
+  }
+}
+
+export async function deleteRoleInvite(id: number | string) {
+  try {
+    const res = await fetch(`${getApiBaseUrl()}/auth/invites/${id}/`, {
+      method: "DELETE",
+      headers: getAuthHeaders(),
+      credentials: "include",
+    });
+    return { success: res.ok };
+  } catch {
+    return { success: false };
+  }
+}
+
+export async function validateRoleInvite(token: string) {
+  try {
+    const res = await fetch(`${getApiBaseUrl()}/auth/invites/validate/?token=${encodeURIComponent(token)}`, {
+      cache: "no-store",
+    });
+    const data = await res.json().catch(() => null);
+    return { success: res.ok, data, error: !res.ok ? data?.error || "Invalid invite" : undefined };
+  } catch {
+    return { success: false, error: "Network error" };
+  }
+}
+
+export async function acceptRoleInvite(payload: { token: string; password?: string; first_name?: string; last_name?: string }) {
+  try {
+    const res = await fetch(`${getApiBaseUrl()}/auth/invites/accept/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => null);
+    return {
+      success: res.ok,
+      user: data?.user,
+      token: data?.token || data?.user?.token,
+      message: data?.message,
+      error: !res.ok ? data?.error || "Failed to accept invite" : undefined,
+    };
+  } catch {
+    return { success: false, error: "Network error" };
   }
 }
 

@@ -132,7 +132,7 @@ export type Category = {
 // `subcategories` are just Category rows one level down.
 export type SubCategory = Category;
 
-export type UserRole = "admin" | "customer";
+export type UserRole = "admin" | "staff" | "customer";
 
 export type User = {
   id: number;
@@ -142,6 +142,10 @@ export type User = {
   phone?: string;
   avatar?: string;
   role: UserRole;
+  custom_role?: number | null;
+  custom_role_name?: string | null;
+  extra_permissions?: string[];
+  permissions?: string[];
   is_verified?: boolean;
   created_at?: string;
 };

@@ -3,6 +3,7 @@
 import React, { useEffect, use } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { canAccessAdminPanel, getFirstPermittedAdminUrl } from "@/lib/permissions";
 import AdminDashboard from "@/components/AdminDashboard";
 
 interface PageProps {
@@ -40,6 +41,7 @@ export default function AdminRoutePage({ params }: PageProps) {
     | "orders-single"
     | "orders-custom"
     | "users-all"
+    | "roles-manage"
     | "stores-all"
     | "stores-single"
     | "stores-form"
@@ -89,6 +91,8 @@ export default function AdminRoutePage({ params }: PageProps) {
     }
   } else if (slug[0] === "users") {
     initialNav = "users-all";
+  } else if (slug[0] === "roles") {
+    initialNav = "roles-manage";
   } else if (slug[0] === "settings") {
     initialNav = "settings-password";
   } else if (slug[0] === "stores") {
@@ -118,10 +122,15 @@ export default function AdminRoutePage({ params }: PageProps) {
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
       router.replace("/login");
-    } else if (!isLoading && isAuthenticated && user?.role !== "admin") {
+    } else if (!isLoading && isAuthenticated && !canAccessAdminPanel(user)) {
       router.replace("/dashboard");
+    } else if (!isLoading && isAuthenticated && user?.role === "staff" && slug.length === 0) {
+      const firstUrl = getFirstPermittedAdminUrl(user);
+      if (firstUrl !== "/admin") {
+        router.replace(firstUrl);
+      }
     }
-  }, [isLoading, isAuthenticated, user, router]);
+  }, [isLoading, isAuthenticated, user, router, slug.length]);
 
   if (isLoading) {
     return (
@@ -134,7 +143,7 @@ export default function AdminRoutePage({ params }: PageProps) {
     );
   }
 
-  if (!isAuthenticated || !user || user.role !== "admin") {
+  if (!isAuthenticated || !user || !canAccessAdminPanel(user)) {
     return null;
   }
 

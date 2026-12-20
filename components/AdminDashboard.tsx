@@ -105,6 +105,8 @@ import CustomOrderPage from "./admin/CustomOrderPage";
 import ExpensesManager from "./admin/ExpensesManager";
 import EventsManager, { type StoreEvent } from "./admin/EventsManager";
 import EventDetail from "./admin/EventDetail";
+import RoleManager from "./admin/RoleManager";
+import { hasPerm, hasAnyPerm } from "@/lib/permissions";
 import { printOrderInvoice } from "@/lib/invoice";
 
 interface AdminDashboardProps {
@@ -129,6 +131,7 @@ type ActiveNav =
   | "orders-single"
   | "orders-custom"
   | "users-all"
+  | "roles-manage"
   | "stores-all"
   | "stores-single"
   | "stores-form"
@@ -244,6 +247,7 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
     "orders-single": "/admin/orders",
     "orders-custom": "/admin/custom-order",
     "users-all": "/admin/users",
+    "roles-manage": "/admin/roles",
     "stores-all": "/admin/stores",
     "stores-form": "/admin/stores/new",
     "stores-single": "/admin/stores",
@@ -2620,6 +2624,19 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
                 <IconTicket className="w-4 h-4 shrink-0 text-[#A79FD1]" />
                 {!sidebarCollapsed && <span>Event List</span>}
               </button>
+              {hasPerm(user, "roles.view") && (
+                <button
+                  type="button"
+                  onClick={() => navigateTo("roles-manage")}
+                  title="Role Manage"
+                  aria-label="Role Manage"
+                  aria-current={activeNav === "roles-manage" ? "page" : undefined}
+                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${activeNav === "roles-manage" ? "bg-[#2A2159] text-white" : "text-[#C7C0E8] hover:text-white hover:bg-[#2A2159]/60"}`}
+                >
+                  <IconShield className="w-4 h-4 shrink-0 text-[#A79FD1]" />
+                  {!sidebarCollapsed && <span>Role Manage</span>}
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -6866,6 +6883,16 @@ export default function AdminDashboard({ user, initialNav, initialOrderId, initi
                 </div>
               </div>
             </div>
+          )}
+
+          {activeNav === "roles-manage" && (
+            hasPerm(user, "roles.view") ? (
+              <RoleManager currentUser={user} />
+            ) : (
+              <div className="bg-white rounded-3xl border border-[#EAE3F7] p-10 text-center text-sm font-bold text-[#736E9B]">
+                You do not have permission to manage roles.
+              </div>
+            )
           )}
 
           {/* ============================================================= */}
