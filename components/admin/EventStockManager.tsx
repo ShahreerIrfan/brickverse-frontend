@@ -38,7 +38,7 @@ export default function EventStockManager({ eventId }: { eventId: string }) {
   const pickerId = useId();
   const pickerButton = useRef<HTMLButtonElement>(null);
   const [productId, setProductId] = useState("");
-  const [quantity, setQuantity] = useState("");
+  const [quantity, setQuantity] = useState("1");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -90,7 +90,7 @@ export default function EventStockManager({ eventId }: { eventId: string }) {
         const data = await response.json().catch(() => null);
         throw new Error(data?.quantity?.[0] || "Could not add stock to this event.");
       }
-      setQuantity("");
+      setQuantity("1");
       setProductId("");
       setNotice("Event stock updated.");
     } catch (error) {
@@ -236,7 +236,7 @@ export default function EventStockManager({ eventId }: { eventId: string }) {
                             onMouseDown={(event) => event.preventDefault()}
                             onClick={() => {
                               setProductId(product.id);
-                              setQuantity("");
+                              setQuantity("1");
                               closePicker(true);
                             }}>
                             <Image src={getMediaUrl(product.image)} alt="" width={32} height={32} unoptimized loading="lazy"
